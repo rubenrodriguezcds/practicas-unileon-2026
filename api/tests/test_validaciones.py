@@ -18,12 +18,12 @@ from tests.factories import FakeDB, make_settings, solve_captcha
 
 ENDPOINTS = [
     ("get", "/api/proyectos/1/validaciones", None),
-    ("post", "/api/proyectos/1/validaciones", {"nombre": "x", "tipo": "patron", "criterio": "x"}),
-    ("put", "/api/validaciones/1", {"nombre": "x", "tipo": "patron", "criterio": "x"}),
+    ("post", "/api/proyectos/1/validaciones", {"nombre": "x", "tipo": "patron", "config": {"patron": "x"}}),
+    ("put", "/api/validaciones/1", {"nombre": "x", "tipo": "patron", "config": {"patron": "x"}}),
     ("delete", "/api/validaciones/1", None),
 ]
-VLAN = {"nombre": "Aparecen las VLAN", "tipo": "patron", "criterio": r"\mVLAN\s*\d+"}
-RUTAS = {"nombre": "Tabla de rutas", "tipo": "ia", "criterio": "¿Está definida la tabla de rutas?"}
+VLAN = {"nombre": "Aparecen las VLAN", "tipo": "patron", "config": {"patron": r"\mVLAN\s*\d+"}}
+RUTAS = {"nombre": "Tabla de rutas", "tipo": "ia", "config": {"pregunta": "¿Está definida la tabla de rutas?"}}
 
 
 @pytest.fixture(autouse=True)
@@ -85,9 +85,10 @@ def test_crear_y_listar_en_el_orden_en_que_se_crean(admin):
     assert [(v["nombre"], v["orden"]) for v in lista] == [("Aparecen las VLAN", 1), ("Tabla de rutas", 2)]
 
 
-def test_el_nombre_y_el_criterio_se_guardan_sin_espacios_a_los_lados(admin):
-    r = admin.post("/api/proyectos/1/validaciones", json={**RUTAS, "nombre": "  Rutas  ", "criterio": "  ¿Rutas?  "})
-    assert (r.json()["nombre"], r.json()["criterio"]) == ("Rutas", "¿Rutas?")
+def test_el_nombre_y_los_campos_de_texto_se_guardan_sin_espacios_a_los_lados(admin):
+    cuerpo = {**RUTAS, "nombre": "  Rutas  ", "config": {"pregunta": "  ¿Rutas?  "}}
+    r = admin.post("/api/proyectos/1/validaciones", json=cuerpo)
+    assert (r.json()["nombre"], r.json()["config"]) == ("Rutas", {"pregunta": "¿Rutas?"})
 
 
 def test_proyecto_sin_validaciones_lista_vacia(admin):
@@ -100,15 +101,16 @@ def test_proyecto_inexistente_404(admin):
 
 
 @pytest.mark.parametrize("body", [
-    {**VLAN, "nombre": "   "}, {**VLAN, "criterio": ""}, {**VLAN, "tipo": "regex"},
-    {"nombre": "x", "tipo": "patron"}, {**VLAN, "nombre": "x" * 201}, {**RUTAS, "criterio": "x" * 1001},
+    {**VLAN, "nombre": "   "}, {**VLAN, "config": {"patron": ""}}, {**VLAN, "tipo": "regex"},
+    {"nombre": "x", "tipo": "patron"}, {**VLAN, "nombre": "x" * 201}, {**RUTAS, "config": {"pregunta": "x" * 1001}},
+    {**VLAN, "config": {}}, {**VLAN, "config": {"patron": 5}}, {**VLAN, "config": "VLAN"},
 ])
 def test_datos_no_validos_422(admin, body):
     assert admin.post("/api/proyectos/1/validaciones", json=body).status_code == 422
 
 
 def test_patron_que_no_es_expresion_regular_422_con_mensaje(admin, fake):
-    r = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "criterio": "VLAN (sin cerrar"})
+    r = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "config": {"patron": "VLAN (sin cerrar"}})
     assert r.status_code == 422
     assert r.json()["detail"].startswith("El patrón no es una expresión regular válida")
     assert fake.validaciones == {}
@@ -116,7 +118,8 @@ def test_patron_que_no_es_expresion_regular_422_con_mensaje(admin, fake):
 
 def test_una_pregunta_de_ia_no_se_comprueba_como_patron(admin):
     # «¿Está…?» no es una expresión regular válida, pero en una validación de IA es texto normal.
-    assert admin.post("/api/proyectos/1/validaciones", json={**RUTAS, "criterio": "¿Está (la tabla?"}).status_code == 201
+    cuerpo = {**RUTAS, "config": {"pregunta": "¿Está (la tabla?"}}
+    assert admin.post("/api/proyectos/1/validaciones", json=cuerpo).status_code == 201
 
 
 def test_editar_cambia_los_datos_y_borra_el_resultado(admin, fake):
@@ -124,16 +127,16 @@ def test_editar_cambia_los_datos_y_borra_el_resultado(admin, fake):
     fake.resultados[vid] = {"estado": "ok", "explicacion": "Aparece", "resumen": None, "fragmentos": [],
                             "ejecutada": "2026-11-27T10:00:00+00:00"}
     assert admin.get("/api/proyectos/1/validaciones").json()[0]["resultado"]["estado"] == "ok"
-    r = admin.put(f"/api/validaciones/{vid}", json={**VLAN, "criterio": r"\mVLAN\M"})
+    r = admin.put(f"/api/validaciones/{vid}", json={**VLAN, "config": {"patron": r"\mVLAN\M"}})
     assert r.status_code == 200
-    assert r.json()["criterio"] == r"\mVLAN\M" and r.json()["resultado"] is None
+    assert r.json()["config"] == {"patron": r"\mVLAN\M"} and r.json()["resultado"] is None
     assert vid not in fake.resultados
 
 
 def test_editar_inexistente_404_y_patron_no_valido_422(admin):
     assert admin.put("/api/validaciones/99", json=VLAN).status_code == 404
     vid = admin.post("/api/proyectos/1/validaciones", json=VLAN).json()["id"]
-    assert admin.put(f"/api/validaciones/{vid}", json={**VLAN, "criterio": "[sin cerrar"}).status_code == 422
+    assert admin.put(f"/api/validaciones/{vid}", json={**VLAN, "config": {"patron": "[sin cerrar"}}).status_code == 422
 
 
 def test_borrar(admin):
@@ -203,7 +206,7 @@ def test_patron_que_aparece_cumple_con_su_prueba_y_sin_distinguir_mayusculas(adm
 
 def test_patron_que_no_aparece_no_cumple(admin, fake):
     red(fake)
-    vid = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "criterio": r"tabla de rutas"}).json()["id"]
+    vid = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "config": {"patron": r"tabla de rutas"}}).json()["id"]
     res = admin.post(f"/api/validaciones/{vid}/ejecutar").json()["resultado"]
     assert (res["estado"], res["explicacion"], res["pruebas"]) == ("falla", "No aparece en ningún documento del proyecto", [])
 
@@ -211,7 +214,7 @@ def test_patron_que_no_aparece_no_cumple(admin, fake):
 def test_si_quedan_documentos_sin_indexar_lo_avisa(admin, fake):
     red(fake)
     fake.add_document(None, 1, "rutas.docx", b"x")  # sin fila en indexado: pendiente
-    vid = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "criterio": "rutas"}).json()["id"]
+    vid = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "config": {"patron": "rutas"}}).json()["id"]
     res = admin.post(f"/api/validaciones/{vid}/ejecutar").json()["resultado"]
     assert res["estado"] == "falla"
     assert res["explicacion"] == ("No aparece en ningún documento del proyecto "
@@ -230,13 +233,13 @@ def test_solo_busca_en_los_trozos_de_su_proyecto(admin, fake):
     d = fake.add_document(None, otro, "otro.pdf", b"x")["id"]
     fake.indexado[d] = {"estado": "hecho", "error": None}
     fake.add_fragment(otro, d, "tabla de rutas completa", [1])
-    vid = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "criterio": "tabla de rutas"}).json()["id"]
+    vid = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "config": {"patron": "tabla de rutas"}}).json()["id"]
     assert admin.post(f"/api/validaciones/{vid}/ejecutar").json()["resultado"]["estado"] == "falla"
 
 
 def test_volver_a_ejecutar_sobrescribe_el_resultado(admin, fake):
     red(fake)
-    vid = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "criterio": "rutas"}).json()["id"]
+    vid = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "config": {"patron": "rutas"}}).json()["id"]
     assert admin.post(f"/api/validaciones/{vid}/ejecutar").json()["resultado"]["estado"] == "falla"
     d = fake.add_document(None, 1, "rutas.pdf", b"x")["id"]
     fake.indexado[d] = {"estado": "hecho", "error": None}
@@ -248,7 +251,7 @@ def test_volver_a_ejecutar_sobrescribe_el_resultado(admin, fake):
 def test_patron_que_falla_al_ejecutarse_queda_en_error(admin, fake):
     red(fake)
     vid = admin.post("/api/proyectos/1/validaciones", json=VLAN).json()["id"]
-    fake.validaciones[vid]["criterio"] = "[roto"  # p. ej. guardado antes de comprobarlo
+    fake.validaciones[vid]["config"] = {"patron": "[roto"}  # p. ej. guardado antes de comprobarlo
     res = admin.post(f"/api/validaciones/{vid}/ejecutar").json()["resultado"]
     assert res["estado"] == "error" and res["explicacion"].startswith("El patrón no es una expresión regular válida")
 
@@ -257,7 +260,7 @@ def test_el_patron_no_distingue_acentos(admin, fake):
     red(fake)
     fake.add_fragment(1, 1, "Plan de MIGRACIÓN de la red", [4])
     for patron in ("migracion", "migración", r"\mMIGRACION\M"):
-        vid = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "criterio": patron}).json()["id"]
+        vid = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "config": {"patron": patron}}).json()["id"]
         assert admin.post(f"/api/validaciones/{vid}/ejecutar").json()["resultado"]["estado"] == "ok", patron
 
 
@@ -283,7 +286,7 @@ def test_el_resumen_de_un_patron_lo_escribe_la_ia_con_los_trozos_donde_aparece(a
 
 def test_un_patron_que_no_se_cumple_no_llama_a_la_ia(admin, fake, gemma):
     red(fake)
-    vid = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "criterio": "tabla de rutas"}).json()["id"]
+    vid = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "config": {"patron": "tabla de rutas"}}).json()["id"]
     assert admin.post(f"/api/validaciones/{vid}/ejecutar").json()["resultado"]["resumen"] is None
     assert gemma["chat"] == []
 
@@ -304,3 +307,61 @@ def test_resumen_vacio_o_con_otra_forma_queda_sin_resumen(admin, fake, gemma, re
     gemma["respuesta"] = respuesta
     vid = admin.post("/api/proyectos/1/validaciones", json=VLAN).json()["id"]
     assert admin.post(f"/api/validaciones/{vid}/ejecutar").json()["resultado"]["resumen"] is None
+
+
+# --- Tipos de validación (catálogo) ---
+
+def test_catalogo_de_tipos_con_sus_campos(admin):
+    tipos = {t["codigo"]: t for t in admin.get("/api/tipos-validacion").json()}
+    assert list(tipos) == ["patron", "minimo", "ia"]
+    assert [c["nombre"] for c in tipos["patron"]["campos"]] == ["patron"]
+    assert [(c["nombre"], c["tipo"]) for c in tipos["minimo"]["campos"]] == [("patron", "texto"), ("minimo", "entero")]
+    assert tipos["ia"]["campos"][0]["nombre"] == "pregunta"
+    assert all(t["nombre"] and t["descripcion"] for t in tipos.values())
+
+
+def test_catalogo_exige_administrador(fake, monkeypatch):
+    assert cliente(fake, monkeypatch).get("/api/tipos-validacion").status_code == 401
+    assert cliente(fake, monkeypatch, "pepe", "clave").get("/api/tipos-validacion").status_code == 403
+
+
+def test_tipo_desconocido_422_con_los_que_hay(admin):
+    r = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "tipo": "regex"})
+    assert r.status_code == 422 and "Tipo de validación desconocido: regex" in r.json()["detail"]
+
+
+def test_los_campos_que_no_son_del_tipo_se_descartan(admin):
+    r = admin.post("/api/proyectos/1/validaciones", json={**VLAN, "config": {"patron": "VLAN", "otro": 1}})
+    assert r.json()["config"] == {"patron": "VLAN"}
+
+
+MINIMO = {"nombre": "Al menos 3 VLAN", "tipo": "minimo", "config": {"patron": r"\mVLAN\s*\d+", "minimo": 3}}
+
+
+@pytest.mark.parametrize("config", [{"patron": "VLAN", "minimo": 0}, {"patron": "VLAN", "minimo": "3"},
+                                    {"patron": "VLAN"}, {"patron": "VLAN (", "minimo": 2}])
+def test_minimo_con_datos_no_validos_422(admin, config):
+    assert admin.post("/api/proyectos/1/validaciones", json={**MINIMO, "config": config}).status_code == 422
+
+
+def test_minimo_cuenta_apariciones_y_no_trozos(admin, fake):
+    red(fake)  # VLAN 10 (trozo 1) y VLAN 20 (trozo 2): 2 apariciones
+    vid = admin.post("/api/proyectos/1/validaciones", json={**MINIMO, "config": {**MINIMO["config"], "minimo": 2}}).json()["id"]
+    res = admin.post(f"/api/validaciones/{vid}/ejecutar").json()["resultado"]
+    assert (res["estado"], res["explicacion"]) == ("ok", "Aparece 2 veces en 1 documento (se piden al menos 2)")
+    assert [p["documento"] for p in res["pruebas"]] == ["diseño_red.pdf"]
+
+
+def test_minimo_que_no_llega_no_cumple(admin, fake, gemma):
+    red(fake)
+    vid = admin.post("/api/proyectos/1/validaciones", json=MINIMO).json()["id"]
+    res = admin.post(f"/api/validaciones/{vid}/ejecutar").json()["resultado"]
+    assert (res["estado"], res["explicacion"]) == ("falla", "Aparece 2 veces; se piden al menos 3")
+    assert res["pruebas"] != [] and gemma["chat"] == []  # enseña dónde sí aparece, sin resumen de IA
+
+
+def test_una_validacion_de_un_tipo_que_ya_no_existe_queda_en_error(admin, fake):
+    vid = admin.post("/api/proyectos/1/validaciones", json=VLAN).json()["id"]
+    fake.validaciones[vid]["tipo"] = "retirado"
+    res = admin.post(f"/api/validaciones/{vid}/ejecutar").json()["resultado"]
+    assert (res["estado"], res["explicacion"]) == ("error", "Tipo de validación desconocido: retirado")

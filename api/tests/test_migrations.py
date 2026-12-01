@@ -114,3 +114,23 @@ def test_migracion_006_es_idempotente():
     # Las pruebas (trozos) de un resultado se van con él, y si se borra o reindexa su documento.
     assert code.count("ON DELETE CASCADE") == 4
     assert "CHECK (tipo IN ('patron', 'ia'))" in code
+
+
+def test_migracion_007_es_idempotente_y_conserva_las_validaciones():
+    sql = (MIGRATIONS_DIR / "007_validaciones_config.sql").read_text(encoding="utf-8")
+    code = "\n".join(line.split("--")[0] for line in sql.splitlines())
+    assert "ADD COLUMN IF NOT EXISTS config JSONB" in code
+    # El texto de antes se copia a config ANTES de borrar la columna, y solo si aún existe.
+    assert code.index("jsonb_build_object('patron', criterio)") < code.index("DROP COLUMN IF EXISTS criterio")
+    assert "IF EXISTS (SELECT 1 FROM information_schema.columns" in code
+    assert "DROP CONSTRAINT IF EXISTS validaciones_tipo_check" in code
+
+
+def test_migracion_008_es_idempotente():
+    sql = (MIGRATIONS_DIR / "008_plantillas.sql").read_text(encoding="utf-8")
+    for s in sql.split(";"):
+        code = "\n".join(line for line in s.splitlines() if not line.strip().startswith("--")).strip()
+        if code.startswith(("CREATE", "ALTER")):
+            assert "IF NOT EXISTS" in code, code
+    code = "\n".join(line.split("--")[0] for line in sql.splitlines())
+    assert code.count("ON DELETE CASCADE") == 1 and "lower(nombre)" in code

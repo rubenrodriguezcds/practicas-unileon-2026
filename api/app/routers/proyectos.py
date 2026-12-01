@@ -91,6 +91,8 @@ class ProyectoIn(BaseModel):
     nombre: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     tipo: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=100)] = None
     descripcion: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=1000)] = None
+    # Solo al crear: copia al proyecto nuevo las validaciones de esa plantilla (routers/plantillas.py).
+    plantilla_id: int | None = None
 
     @field_validator("tipo", "descripcion")
     @classmethod
@@ -108,13 +110,20 @@ def listar(conn=Depends(get_conn)):
 def crear(body: ProyectoIn, conn=Depends(get_conn)):
     """Crea un proyecto.
 
+    Con `plantilla_id`, copia sus validaciones al proyecto nuevo (se comprueba antes de crearlo).
+
     Raises:
-        HTTPException: 409 si el nombre ya existe (sin distinguir mayúsculas).
+        HTTPException: 409 si el nombre ya existe (sin distinguir mayúsculas); 422 si la plantilla no existe.
     """
+    if body.plantilla_id is not None and not db.template_exists(conn, body.plantilla_id):
+        raise HTTPException(422, "La plantilla no existe")
     try:
-        return db.create_project(conn, body.nombre, body.tipo, body.descripcion)
+        proyecto = db.create_project(conn, body.nombre, body.tipo, body.descripcion)
     except db.NombreDuplicado:
         raise HTTPException(409, DUPLICADO_MSG) from None
+    if body.plantilla_id is not None:
+        db.copy_template(conn, proyecto["id"], body.plantilla_id)
+    return proyecto
 
 
 @router.get("/{proyecto_id}")

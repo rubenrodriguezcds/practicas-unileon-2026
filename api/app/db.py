@@ -20,6 +20,7 @@ import logging
 
 import psycopg
 from fastapi import HTTPException
+from psycopg.types.json import Jsonb
 
 from app.config import Settings, get_settings
 
@@ -511,7 +512,7 @@ def _redondear(x) -> float | None:
 
 # --- Validaciones de contenido por proyecto ---
 
-_VALIDACION = "v.id, v.proyecto_id, v.nombre, v.tipo, v.criterio, v.orden"
+_VALIDACION = "v.id, v.proyecto_id, v.nombre, v.tipo, v.config, v.orden"
 # Las pruebas van en una lista JSON (en su orden) para traer cada validación en una sola fila.
 _RESULTADO = (
     "r.estado, r.explicacion, r.resumen, r.ejecutada, r.validacion_id,"
@@ -524,7 +525,7 @@ _RESULTADO = (
 
 def _validacion(row) -> dict:
     """Fila de `_VALIDACION` + `_RESULTADO` → validación con su último resultado (o None)."""
-    v = {"id": row[0], "proyecto_id": row[1], "nombre": row[2], "tipo": row[3], "criterio": row[4],
+    v = {"id": row[0], "proyecto_id": row[1], "nombre": row[2], "tipo": row[3], "config": row[4],
          "orden": row[5], "resultado": None}
     if len(row) > 6 and row[10] is not None:  # hay fila en validacion_resultados
         v["resultado"] = {"estado": row[6], "explicacion": row[7], "resumen": row[8],
@@ -559,14 +560,14 @@ def list_validations(conn, proyecto_id: int) -> list[dict] | None:
     return [_validacion(r) for r in rows]
 
 
-def create_validation(conn, proyecto_id: int, nombre: str, tipo: str, criterio: str) -> dict | None:
+def create_validation(conn, proyecto_id: int, nombre: str, tipo: str, config: dict) -> dict | None:
     """Añade una validación al final del proyecto; None si el proyecto no existe."""
     try:
         row = conn.execute(
-            "INSERT INTO validaciones (proyecto_id, nombre, tipo, criterio, orden)"
+            "INSERT INTO validaciones (proyecto_id, nombre, tipo, config, orden)"
             " SELECT %s, %s, %s, %s, coalesce(max(orden), 0) + 1 FROM validaciones WHERE proyecto_id = %s"
             f" RETURNING {_VALIDACION.replace('v.', '')}",
-            (proyecto_id, nombre, tipo, criterio, proyecto_id),
+            (proyecto_id, nombre, tipo, Jsonb(config), proyecto_id),
         ).fetchone()
     except psycopg.errors.ForeignKeyViolation:
         conn.rollback()
@@ -575,12 +576,12 @@ def create_validation(conn, proyecto_id: int, nombre: str, tipo: str, criterio: 
     return _validacion(row)
 
 
-def update_validation(conn, validacion_id: int, nombre: str, tipo: str, criterio: str) -> dict | None:
+def update_validation(conn, validacion_id: int, nombre: str, tipo: str, config: dict) -> dict | None:
     """Cambia una validación y borra su resultado (ya no corresponde); None si no existe."""
     row = conn.execute(
-        "UPDATE validaciones SET nombre = %s, tipo = %s, criterio = %s WHERE id = %s"
+        "UPDATE validaciones SET nombre = %s, tipo = %s, config = %s WHERE id = %s"
         f" RETURNING {_VALIDACION.replace('v.', '')}",
-        (nombre, tipo, criterio, validacion_id),
+        (nombre, tipo, Jsonb(config), validacion_id),
     ).fetchone()
     if row is not None:
         conn.execute("DELETE FROM validacion_resultados WHERE validacion_id = %s", (validacion_id,))
@@ -616,7 +617,8 @@ def run_pattern(conn, proyecto_id: int, patron: str) -> dict:
     `unaccent` en los dos lados: «migracion» encuentra «MIGRACIÓN», como en el buscador. Solo
     quita tildes y diéresis de las letras, así que no cambia el resto de la expresión regular.
 
-    Devuelve {"trozos", "documentos"} que coinciden, "fragmentos": el primer trozo de cada documento
+    Devuelve {"trozos", "documentos"} que coinciden, cuántas "apariciones" hay en total (dos en un
+    mismo trozo cuentan dos), "fragmentos": el primer trozo de cada documento
     donde aparece (las pruebas, en orden de documento), y cuántos documentos del proyecto están
     "indexados" y cuántos "pendientes" (aún sin trozos: pendientes, indexándose o con error).
 
@@ -625,15 +627,17 @@ def run_pattern(conn, proyecto_id: int, patron: str) -> dict:
     """
     try:
         filas = conn.execute(
-            "SELECT DISTINCT ON (documento_id) id, count(*) OVER (PARTITION BY documento_id)"
+            "SELECT DISTINCT ON (documento_id) id, count(*) OVER (PARTITION BY documento_id),"
+            " sum(regexp_count(unaccent(texto), unaccent(%s), 1, 'i')) OVER (PARTITION BY documento_id)"
             " FROM fragmentos WHERE proyecto_id = %s AND unaccent(texto) ~* unaccent(%s)"
             " ORDER BY documento_id, orden",
-            (proyecto_id, patron),
+            (patron, proyecto_id, patron),
         ).fetchall()
     except psycopg.errors.InvalidRegularExpression as e:
         conn.rollback()
         raise PatronNoValido(str(e.diag.message_primary or e)) from None
-    return {"trozos": sum(f[1] for f in filas), "documentos": len(filas), "fragmentos": [f[0] for f in filas],
+    return {"trozos": sum(f[1] for f in filas), "apariciones": int(sum(f[2] for f in filas)),
+            "documentos": len(filas), "fragmentos": [f[0] for f in filas],
             **document_counts(conn, proyecto_id)}
 
 
@@ -674,3 +678,133 @@ def get_fragments(conn, ids: list[int]) -> list[dict]:
     ).fetchall()
     por_id = {r[0]: {"documento": r[1], "paginas": r[2], "texto": r[3]} for r in filas}
     return [por_id[i] for i in ids if i in por_id]
+
+
+# --- Plantillas de validaciones ---
+# NombreDuplicado (arriba) sirve también aquí: el índice único sobre lower(nombre) evita «Red» y «red».
+
+def _plantilla(row) -> dict:
+    return {"id": row[0], "nombre": row[1], "descripcion": row[2], "num_validaciones": row[3]}
+
+
+_PLANTILLA = ("p.id, p.nombre, p.descripcion,"
+              " (SELECT count(*) FROM plantilla_validaciones pv WHERE pv.plantilla_id = p.id)")
+
+
+def list_templates(conn) -> list[dict]:
+    """Todas las plantillas por nombre, con cuántas validaciones tiene cada una."""
+    return [_plantilla(r) for r in conn.execute(f"SELECT {_PLANTILLA} FROM plantillas p ORDER BY lower(p.nombre)")]
+
+
+def create_template(conn, nombre: str, descripcion: str | None) -> dict:
+    """Crea una plantilla vacía.
+
+    Raises:
+        NombreDuplicado: si ya hay otra con ese nombre (sin distinguir mayúsculas).
+    """
+    try:
+        row = conn.execute("INSERT INTO plantillas (nombre, descripcion) VALUES (%s, %s) RETURNING id, nombre, descripcion, 0",
+                           (nombre, descripcion)).fetchone()
+    except psycopg.errors.UniqueViolation:
+        conn.rollback()
+        raise NombreDuplicado from None
+    conn.commit()
+    return _plantilla(row)
+
+
+def update_template(conn, plantilla_id: int, nombre: str, descripcion: str | None) -> dict | None:
+    """Cambia nombre y descripción; None si no existe. Raises: NombreDuplicado."""
+    try:
+        existe = conn.execute("UPDATE plantillas SET nombre = %s, descripcion = %s WHERE id = %s RETURNING id",
+                              (nombre, descripcion, plantilla_id)).fetchone()
+    except psycopg.errors.UniqueViolation:
+        conn.rollback()
+        raise NombreDuplicado from None
+    conn.commit()
+    if existe is None:
+        return None
+    return _plantilla(conn.execute(f"SELECT {_PLANTILLA} FROM plantillas p WHERE p.id = %s", (plantilla_id,)).fetchone())
+
+
+def delete_template(conn, plantilla_id: int) -> bool:
+    """Borra una plantilla y sus validaciones (no las que ya se copiaron a proyectos). False si no existía."""
+    borrada = conn.execute("DELETE FROM plantillas WHERE id = %s RETURNING id", (plantilla_id,)).fetchone()
+    conn.commit()
+    return borrada is not None
+
+
+def _validacion_plantilla(row) -> dict:
+    return {"id": row[0], "plantilla_id": row[1], "nombre": row[2], "tipo": row[3], "config": row[4], "orden": row[5]}
+
+
+_VALIDACION_PLANTILLA = "id, plantilla_id, nombre, tipo, config, orden"
+
+
+def get_template(conn, plantilla_id: int) -> dict | None:
+    """Plantilla con sus validaciones en orden; None si no existe."""
+    row = conn.execute(f"SELECT {_PLANTILLA} FROM plantillas p WHERE p.id = %s", (plantilla_id,)).fetchone()
+    if row is None:
+        return None
+    filas = conn.execute(f"SELECT {_VALIDACION_PLANTILLA} FROM plantilla_validaciones WHERE plantilla_id = %s"
+                         " ORDER BY orden, id", (plantilla_id,)).fetchall()
+    return {**_plantilla(row), "validaciones": [_validacion_plantilla(f) for f in filas]}
+
+
+def add_template_validation(conn, plantilla_id: int, nombre: str, tipo: str, config: dict) -> dict | None:
+    """Añade una validación al final de la plantilla; None si la plantilla no existe."""
+    try:
+        row = conn.execute(
+            "INSERT INTO plantilla_validaciones (plantilla_id, nombre, tipo, config, orden)"
+            " SELECT %s, %s, %s, %s, coalesce(max(orden), 0) + 1 FROM plantilla_validaciones WHERE plantilla_id = %s"
+            f" RETURNING {_VALIDACION_PLANTILLA}",
+            (plantilla_id, nombre, tipo, Jsonb(config), plantilla_id),
+        ).fetchone()
+    except psycopg.errors.ForeignKeyViolation:
+        conn.rollback()
+        return None
+    conn.commit()
+    return _validacion_plantilla(row)
+
+
+def update_template_validation(conn, plantilla_id: int, validacion_id: int, nombre: str, tipo: str,
+                               config: dict) -> dict | None:
+    """Cambia una validación de la plantilla; None si no existe o es de otra plantilla."""
+    row = conn.execute(
+        "UPDATE plantilla_validaciones SET nombre = %s, tipo = %s, config = %s WHERE id = %s AND plantilla_id = %s"
+        f" RETURNING {_VALIDACION_PLANTILLA}",
+        (nombre, tipo, Jsonb(config), validacion_id, plantilla_id),
+    ).fetchone()
+    conn.commit()
+    return _validacion_plantilla(row) if row else None
+
+
+def delete_template_validation(conn, plantilla_id: int, validacion_id: int) -> bool:
+    """Borra una validación de la plantilla. False si no existía o es de otra plantilla."""
+    borrada = conn.execute("DELETE FROM plantilla_validaciones WHERE id = %s AND plantilla_id = %s RETURNING id",
+                           (validacion_id, plantilla_id)).fetchone()
+    conn.commit()
+    return borrada is not None
+
+
+def copy_template(conn, proyecto_id: int, plantilla_id: int) -> int | None:
+    """Copia las validaciones de la plantilla al final de las del proyecto; cuántas copió.
+
+    None si el proyecto o la plantilla no existen. Son copias: cambiar la plantilla luego no las toca.
+    """
+    existen = conn.execute("SELECT (SELECT 1 FROM proyectos WHERE id = %s), (SELECT 1 FROM plantillas WHERE id = %s)",
+                           (proyecto_id, plantilla_id)).fetchone()
+    if None in existen:
+        return None
+    copiadas = conn.execute(
+        "INSERT INTO validaciones (proyecto_id, nombre, tipo, config, orden)"
+        " SELECT %s, nombre, tipo, config,"
+        "  (SELECT coalesce(max(orden), 0) FROM validaciones WHERE proyecto_id = %s) + row_number() OVER (ORDER BY orden, id)"
+        " FROM plantilla_validaciones WHERE plantilla_id = %s",
+        (proyecto_id, proyecto_id, plantilla_id),
+    ).rowcount
+    conn.commit()
+    return copiadas
+
+
+def template_exists(conn, plantilla_id: int) -> bool:
+    return conn.execute("SELECT 1 FROM plantillas WHERE id = %s", (plantilla_id,)).fetchone() is not None
