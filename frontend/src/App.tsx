@@ -1,7 +1,7 @@
 /**
  * Componente raíz: decide qué pantalla ve el usuario según tenga o no sesión.
  *
- * Para qué: define las rutas (/login → Login, /reset-password → ResetPassword, / → Home,
+ * Para qué: define las rutas (/login → Login, /reset-password → ResetPassword, / → Proyectos,
  * /roles → Roles, /usuarios → Usuarios, /usuarios/:id → UsuarioDetalle) y hace de «guardia»: al
  * cargar la página pregunta a la API (/api/auth/me) si ya hay sesión, y redirige a /login o a /
  * según la respuesta. Las pantallas con sesión van dentro de
@@ -14,10 +14,11 @@
  * src/api/client.ts.
  *
  * Notas: si /me falla por algo distinto de «no hay sesión» (p. ej. 503, bbdd caída) el mensaje
- * se muestra en el login en vez de tragárselo. /roles y /usuarios redirigen a / si el usuario no
- * es admin; es solo comodidad: la API responde 403 de todos modos.
- * Issue #7: /proyectos → Proyectos y /proyectos/:id → ProyectoDetalle, también solo para admin.
- * Asistente IA: /buscador → Buscador (buscador de prueba), solo para admin.
+ * se muestra en el login en vez de tragárselo. /roles y /usuarios redirigen a Proyectos si el usuario
+ * no es admin; es solo comodidad: la API responde 403 de todos modos.
+ * Issue #7: /proyectos → Proyectos y /proyectos/:id → ProyectoDetalle.
+ * Asistente IA: /buscador → Buscador (buscador de prueba).
+ * La pantalla de inicio (/) es Proyectos para todos; /usuarios y /roles siguen siendo solo para admin.
  */
 
 import { useEffect, useState } from 'react'
@@ -25,7 +26,6 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { me, type User } from './api/client'
 import Layout from './components/Layout'
 import Buscador from './pages/Buscador'
-import Home from './pages/Home'
 import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
 import Roles from './pages/Roles'
@@ -67,13 +67,14 @@ export default function App() {
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login onLogin={(u) => { setError(''); setUser(u) }} initialError={error} />} />
       <Route path="/reset-password" element={user ? <Navigate to="/" replace /> : <ResetPassword />} />
       <Route element={user ? <Layout user={user} onLogout={() => setUser(null)} /> : <Navigate to="/login" replace />}>
-        <Route path="/" element={user && <Home username={user.username} />} />
-        <Route path="/roles" element={user?.es_admin ? <Roles /> : <Navigate to="/" replace />} />
-        <Route path="/usuarios" element={user?.es_admin ? <Usuarios yo={user.username} /> : <Navigate to="/" replace />} />
-        <Route path="/usuarios/:id" element={user?.es_admin ? <UsuarioDetalle yo={user.username} onCambio={refrescar} /> : <Navigate to="/" replace />} />
-        <Route path="/proyectos" element={user?.es_admin ? <Proyectos /> : <Navigate to="/" replace />} />
-        <Route path="/proyectos/:id" element={user?.es_admin ? <ProyectoDetalle /> : <Navigate to="/" replace />} />
-        <Route path="/buscador" element={user?.es_admin ? <Buscador /> : <Navigate to="/" replace />} />
+        {/* La pantalla de inicio es Proyectos, para todos los usuarios. */}
+        <Route path="/" element={<Navigate to="/proyectos" replace />} />
+        <Route path="/roles" element={user?.es_admin ? <Roles /> : <Navigate to="/proyectos" replace />} />
+        <Route path="/usuarios" element={user?.es_admin ? <Usuarios yo={user.username} /> : <Navigate to="/proyectos" replace />} />
+        <Route path="/usuarios/:id" element={user?.es_admin ? <UsuarioDetalle yo={user.username} onCambio={refrescar} /> : <Navigate to="/proyectos" replace />} />
+        <Route path="/proyectos" element={<Proyectos />} />
+        <Route path="/proyectos/:id" element={<ProyectoDetalle />} />
+        <Route path="/buscador" element={<Buscador />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

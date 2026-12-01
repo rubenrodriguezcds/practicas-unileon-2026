@@ -1,5 +1,5 @@
 /**
- * Tests de las pantallas (Login, ResetPassword, Home), del menú (Layout) y del guardia de sesión de App.
+ * Tests de las pantallas (Login, ResetPassword), del menú (Layout) y del guardia de sesión de App.
  *
  * Para qué: comprobar lo que ve el usuario: error bajo el botón al fallar el login, botón
  * desactivado con campos vacíos o sin captcha, el captcha se envía y se reinicia tras un fallo,
@@ -13,7 +13,7 @@
  * un payload distinto en cada montaje: así se ve si se envía y si se ha pedido un reto nuevo.
  */
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -21,7 +21,6 @@ import type { ReactNode } from 'react'
 import App from '../App'
 import { ApiError, listProjects, listRoles, listUsers, login, logout, me, resetPassword } from '../api/client'
 import Layout from '../components/Layout'
-import Home from './Home'
 import Login from './Login'
 import ResetPassword from './ResetPassword'
 
@@ -140,19 +139,51 @@ describe('ResetPassword', () => {
   })
 })
 
-describe('Home', () => {
-  it('saluda al usuario', () => {
-    render(<Home username="admin" />)
-    expect(screen.getByText('Hola, admin')).toBeInTheDocument()
-  })
-})
-
 describe('Layout (menú)', () => {
+  /** Abre el desplegable de la cuenta (el botón con el nombre del usuario, arriba a la derecha). */
+  const abrirCuenta = (nombre = 'admin') => userEvent.click(screen.getByRole('button', { name: `Cuenta de ${nombre}` }))
+
+  it('el menú solo tiene «Proyectos» y «Buscador», sin «Inicio»', () => {
+    inRouter(<Layout user={ADMIN} onLogout={vi.fn()} />)
+    const menu = screen.getByRole('navigation', { name: 'Menú principal' })
+    expect(within(menu).getByRole('link', { name: 'Proyectos' })).toHaveAttribute('href', '/proyectos')
+    expect(within(menu).getByRole('link', { name: 'Buscador' })).toHaveAttribute('href', '/buscador')
+    expect(screen.queryByRole('link', { name: 'Inicio' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Usuarios' })).not.toBeInTheDocument()  // van en el desplegable
+  })
+
+  it('«Usuarios», «Roles» y «Cerrar sesión» están en el desplegable de la cuenta, cerrado al principio', async () => {
+    inRouter(<Layout user={ADMIN} onLogout={vi.fn()} />)
+    const boton = screen.getByRole('button', { name: 'Cuenta de admin' })
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    await abrirCuenta()
+    expect(boton).toHaveAttribute('aria-expanded', 'true')
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getByRole('menuitem', { name: 'Usuarios' })).toHaveAttribute('href', '/usuarios')
+    expect(within(menu).getByRole('menuitem', { name: 'Roles' })).toHaveAttribute('href', '/roles')
+    expect(within(menu).getByRole('menuitem', { name: 'Cerrar sesión' })).toBeInTheDocument()
+  })
+
+  it('el desplegable se cierra con Escape, al pulsar fuera o al elegir una opción', async () => {
+    inRouter(<><Layout user={ADMIN} onLogout={vi.fn()} /><p>fuera</p></>)
+    await abrirCuenta()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    await abrirCuenta()
+    await userEvent.click(screen.getByText('fuera'))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    await abrirCuenta()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Roles' }))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
   it('cierra sesión: primero el servidor, luego la pantalla', async () => {
     vi.mocked(logout).mockResolvedValue()
     const onLogout = vi.fn()
     inRouter(<Layout user={ADMIN} onLogout={onLogout} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+    await abrirCuenta()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }))
     expect(logout).toHaveBeenCalled()
     expect(onLogout).toHaveBeenCalled()
     expect(vi.mocked(logout).mock.invocationCallOrder[0]).toBeLessThan(onLogout.mock.invocationCallOrder[0])
@@ -162,45 +193,29 @@ describe('Layout (menú)', () => {
     vi.mocked(logout).mockRejectedValue(new ApiError(503, 'Base de datos no disponible'))
     const onLogout = vi.fn()
     inRouter(<Layout user={ADMIN} onLogout={onLogout} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+    await abrirCuenta()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Base de datos no disponible')
     expect(onLogout).not.toHaveBeenCalled()
   })
 
-  it('el administrador ve las entradas «Usuarios» y «Roles»', () => {
-    inRouter(<Layout user={ADMIN} onLogout={vi.fn()} />)
-    expect(screen.getByRole('link', { name: 'Usuarios' })).toHaveAttribute('href', '/usuarios')
-    expect(screen.getByRole('link', { name: 'Roles' })).toHaveAttribute('href', '/roles')
-    expect(screen.getByText('admin')).toBeInTheDocument()
-  })
-
-  it('un usuario normal no ve «Usuarios» ni «Roles»', () => {
+  it('un usuario normal ve «Proyectos» y «Buscador», y en su cuenta solo «Cerrar sesión»', async () => {
     inRouter(<Layout user={PEPE} onLogout={vi.fn()} />)
-    expect(screen.getByRole('link', { name: 'Inicio' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Usuarios' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Roles' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Proyectos' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Buscador' })).toBeInTheDocument()
+    await abrirCuenta('pepe')
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Cerrar sesión'])
   })
 
-  it('«Usuarios» sigue marcado en el detalle de un usuario', () => {
+  it('«Proyectos» sigue marcado en la ficha de un proyecto', () => {
+    inRouter(<Layout user={ADMIN} onLogout={vi.fn()} />, '/proyectos/5')
+    expect(screen.getByRole('link', { name: 'Proyectos' })).toHaveClass('active')
+    expect(screen.getByRole('link', { name: 'Buscador' })).not.toHaveClass('active')
+  })
+
+  it('el botón de la cuenta se marca en Usuarios y Roles', () => {
     inRouter(<Layout user={ADMIN} onLogout={vi.fn()} />, '/usuarios/5')
-    expect(screen.getByRole('link', { name: 'Usuarios' })).toHaveClass('active')
-    expect(screen.getByRole('link', { name: 'Inicio' })).not.toHaveClass('active')
-  })
-
-  it('la entrada «Proyectos» solo la ve el administrador', () => {
-    const { unmount } = inRouter(<Layout user={ADMIN} onLogout={vi.fn()} />)
-    expect(screen.getByRole('link', { name: 'Proyectos' })).toHaveAttribute('href', '/proyectos')
-    unmount()
-    inRouter(<Layout user={PEPE} onLogout={vi.fn()} />)
-    expect(screen.queryByRole('link', { name: 'Proyectos' })).not.toBeInTheDocument()
-  })
-
-  it('la entrada «Buscador» solo la ve el administrador', () => {
-    const { unmount } = inRouter(<Layout user={ADMIN} onLogout={vi.fn()} />)
-    expect(screen.getByRole('link', { name: 'Buscador' })).toHaveAttribute('href', '/buscador')
-    unmount()
-    inRouter(<Layout user={PEPE} onLogout={vi.fn()} />)
-    expect(screen.queryByRole('link', { name: 'Buscador' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cuenta de admin' })).toHaveClass('active')
   })
 })
 
@@ -219,7 +234,9 @@ describe('App', () => {
     inRouter(<App />)
     await screen.findByRole('alert')
     await fillLogin()
-    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
+    vi.mocked(listProjects).mockResolvedValue([])
+    await userEvent.click(await screen.findByRole('button', { name: 'Cuenta de admin' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }))
     await screen.findByLabelText('Usuario')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
@@ -233,46 +250,61 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
   })
 
-  it('el logo no aparece en la home (solo en login y reseteo)', async () => {
-    vi.mocked(me).mockResolvedValue(ADMIN)
+  it.each([['el administrador', ADMIN], ['un usuario normal', PEPE]])('%s entra directamente en Proyectos', async (_, u) => {
+    vi.mocked(me).mockResolvedValue(u)
+    vi.mocked(listProjects).mockResolvedValue([])
     inRouter(<App />)
-    await screen.findByText('Hola, admin')
+    expect(await screen.findByRole('heading', { name: 'Proyectos' })).toBeInTheDocument()
+  })
+
+  it('el logo no aparece con sesión (solo en login y reseteo)', async () => {
+    vi.mocked(me).mockResolvedValue(PEPE)
+    vi.mocked(listProjects).mockResolvedValue([])
+    inRouter(<App />)
+    await screen.findByRole('heading', { name: 'Proyectos' })
     expect(screen.queryByRole('img', { name: 'CDS' })).not.toBeInTheDocument()
   })
 
-  it('con sesión, /reset-password redirige a la home', async () => {
+  it('con sesión, /reset-password redirige a la pantalla de inicio (Proyectos)', async () => {
     vi.mocked(me).mockResolvedValue(ADMIN)
+    vi.mocked(listProjects).mockResolvedValue([])
     inRouter(<App />, '/reset-password')
-    expect(await screen.findByText('Hola, admin')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Proyectos' })).toBeInTheDocument()
   })
 
   it('el administrador llega a /roles desde el menú', async () => {
     vi.mocked(me).mockResolvedValue(ADMIN)
     vi.mocked(listRoles).mockResolvedValue([])
+    vi.mocked(listProjects).mockResolvedValue([])
     inRouter(<App />)
-    await userEvent.click(await screen.findByRole('link', { name: 'Roles' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Cuenta de admin' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Roles' }))
     expect(await screen.findByRole('heading', { name: 'Roles' })).toBeInTheDocument()
   })
 
-  it('un usuario normal que escribe /roles a mano vuelve a la home', async () => {
+  it('un usuario normal que escribe /roles a mano vuelve a Proyectos', async () => {
     vi.mocked(me).mockResolvedValue(PEPE)
+    vi.mocked(listProjects).mockResolvedValue([])
     inRouter(<App />, '/roles')
-    expect(await screen.findByText('Hola, pepe')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Proyectos' })).toBeInTheDocument()
     expect(listRoles).not.toHaveBeenCalled()
   })
 
   it('el administrador llega a /usuarios desde el menú', async () => {
     vi.mocked(me).mockResolvedValue(ADMIN)
     vi.mocked(listUsers).mockResolvedValue([])
+    vi.mocked(listProjects).mockResolvedValue([])
     inRouter(<App />)
-    await userEvent.click(await screen.findByRole('link', { name: 'Usuarios' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Cuenta de admin' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Usuarios' }))
     expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
   })
 
-  it('un usuario normal que escribe /usuarios a mano vuelve a la home', async () => {
+  it('un usuario normal que escribe /usuarios a mano vuelve a Proyectos', async () => {
     vi.mocked(me).mockResolvedValue(PEPE)
+    vi.mocked(listProjects).mockResolvedValue([])
     inRouter(<App />, '/usuarios/1')
-    expect(await screen.findByText('Hola, pepe')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Proyectos' })).toBeInTheDocument()
     expect(listUsers).not.toHaveBeenCalled()
   })
 
@@ -290,14 +322,12 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Proyectos' })).toBeInTheDocument()
   })
 
-  it('un usuario normal que escribe /proyectos o /proyectos/1 a mano vuelve a la home', async () => {
+  it('un usuario normal también llega a /proyectos desde el menú', async () => {
     vi.mocked(me).mockResolvedValue(PEPE)
-    const { unmount } = inRouter(<App />, '/proyectos')
-    expect(await screen.findByText('Hola, pepe')).toBeInTheDocument()
-    unmount()
-    inRouter(<App />, '/proyectos/1')
-    expect(await screen.findByText('Hola, pepe')).toBeInTheDocument()
-    expect(listProjects).not.toHaveBeenCalled()
+    vi.mocked(listProjects).mockResolvedValue([])
+    inRouter(<App />, '/buscador')
+    await userEvent.click(await screen.findByRole('link', { name: 'Proyectos' }))
+    expect(await screen.findByRole('heading', { name: 'Proyectos' })).toBeInTheDocument()
   })
 
   it('el administrador llega a /buscador desde el menú', async () => {
@@ -308,10 +338,11 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Buscador' })).toBeInTheDocument()
   })
 
-  it('un usuario normal que escribe /buscador a mano vuelve a la home', async () => {
+  it('un usuario normal también llega a /buscador desde el menú', async () => {
     vi.mocked(me).mockResolvedValue(PEPE)
-    inRouter(<App />, '/buscador')
-    expect(await screen.findByText('Hola, pepe')).toBeInTheDocument()
-    expect(listProjects).not.toHaveBeenCalled()
+    vi.mocked(listProjects).mockResolvedValue([])
+    inRouter(<App />)
+    await userEvent.click(await screen.findByRole('link', { name: 'Buscador' }))
+    expect(await screen.findByRole('heading', { name: 'Buscador' })).toBeInTheDocument()
   })
 })
