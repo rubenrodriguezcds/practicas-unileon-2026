@@ -169,7 +169,7 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
         mayúsculas ni acentos; las preguntas las responde la IA citando el trozo.
       </p>
 
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && <p id="validaciones-error" role="alert" className="error">{error}</p>}
 
       {validaciones === null ? (
         !error && <p className="hint">Cargando…</p>
@@ -183,7 +183,7 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
               </p>
             )}
             {progreso && <span role="status" className="hint">{progreso}</span>}
-            <button onClick={validarTodo} disabled={busy || lista.length === 0}>Validar todo</button>
+            <button id="validaciones-validar-todo" onClick={validarTodo} disabled={busy || lista.length === 0}>Validar todo</button>
           </div>
 
           {lista.length === 0 ? (
@@ -195,7 +195,7 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
               </thead>
               <tbody>
                 {lista.map((v) => (
-                  <tr key={v.id}>
+                  <tr key={v.id} id={`validacion-${v.id}`}>
                     <td className="estado"><Estado v={v} error={errores[v.id]} /></td>
                     <td>
                       <strong>{v.nombre}</strong>
@@ -208,9 +208,9 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
                       )}
                     </td>
                     <td className="acciones">
-                      <button className="secundario" disabled={busy} onClick={() => validarUna(v.id)}>Validar</button>
-                      <button className="secundario" disabled={busy} onClick={() => editar(v)}>Editar</button>
-                      <button className="peligro" disabled={busy} onClick={() => setBorrando(v)}>Borrar</button>
+                      <button id={`validacion-validar-${v.id}`} className="secundario" disabled={busy} onClick={() => validarUna(v.id)}>Validar</button>
+                      <button id={`validacion-editar-${v.id}`} className="secundario" disabled={busy} onClick={() => editar(v)}>Editar</button>
+                      <button id={`validacion-borrar-${v.id}`} className="peligro" disabled={busy} onClick={() => setBorrando(v)}>Borrar</button>
                     </td>
                   </tr>
                 ))}
@@ -218,7 +218,7 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
             </table>
           )}
 
-          <form className="fila" onSubmit={guardar} aria-label={editando === null ? 'Nueva validación' : 'Editar validación'}>
+          <form id="validacion-form" className="fila" onSubmit={guardar} aria-label={editando === null ? 'Nueva validación' : 'Editar validación'}>
             <label>
               Nombre
               <input id="validacion-nombre" value={form.nombre} maxLength={200} autoComplete="off"
@@ -237,11 +237,11 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
                 placeholder={form.tipo === 'patron' ? 'p. ej. \\mVLAN\\s*\\d+' : 'p. ej. ¿Está definida la tabla de rutas?'}
                 onChange={(e) => setForm({ ...form, criterio: e.target.value })} />
             </label>
-            <button type="submit" disabled={busy || !form.nombre.trim() || !form.criterio.trim()}>
+            <button id="validacion-guardar" type="submit" disabled={busy || !form.nombre.trim() || !form.criterio.trim()}>
               {editando === null ? 'Añadir' : 'Guardar'}
             </button>
             {editando !== null && (
-              <button type="button" className="secundario" onClick={() => { setEditando(null); setForm(VACIA) }}>Cancelar</button>
+              <button id="validacion-cancelar" type="button" className="secundario" onClick={() => { setEditando(null); setForm(VACIA) }}>Cancelar</button>
             )}
           </form>
         </>
@@ -254,6 +254,7 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
         confirmar="Borrar"
         onConfirm={confirmarBorrado}
         onCancel={() => setBorrando(null)}
+        id="confirmar-borrar-validacion"
       />
     </section>
   )

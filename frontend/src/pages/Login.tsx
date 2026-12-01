@@ -56,20 +56,20 @@ export default function Login({ onLogin, initialError = '' }: { onLogin: (user: 
     <>
       <Logo />
       <main className="card">
-        <form onSubmit={submit}>
+        <form id="login-form" onSubmit={submit}>
           <h1>Iniciar sesión</h1>
           <label>
             Usuario
-            <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
+            <input id="login-usuario" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
           </label>
           <label>
             Contraseña
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+            <input id="login-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
           </label>
           <Captcha key={captchaKey} onChange={setAltcha} />
-          <button type="submit" disabled={busy || !username || !password || !altcha}>Entrar</button>
-          {error && <p role="alert" className="error">{error}</p>}
-          <Link to="/reset-password" className="link">¿Olvidaste tu contraseña?</Link>
+          <button id="login-entrar" type="submit" disabled={busy || !username || !password || !altcha}>Entrar</button>
+          {error && <p id="login-error" role="alert" className="error">{error}</p>}
+          <Link id="login-olvide" to="/reset-password" className="link">¿Olvidaste tu contraseña?</Link>
         </form>
       </main>
     </>

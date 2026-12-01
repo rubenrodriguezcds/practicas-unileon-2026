@@ -158,30 +158,30 @@ export default function ProyectoDetallePage() {
 
   return (
     <main className="pagina">
-      <p><Link to="/proyectos">← Volver a proyectos</Link></p>
+      <p><Link id="proyecto-volver" to="/proyectos">← Volver a proyectos</Link></p>
 
-      {!idValido && <p role="alert" className="error">El proyecto no existe</p>}
-      {error && <p role="alert" className="error">{error}</p>}
+      {!idValido && <p id="proyecto-no-existe" role="alert" className="error">El proyecto no existe</p>}
+      {error && <p id="proyecto-error" role="alert" className="error">{error}</p>}
 
       {proyecto && (
         <>
           <h1>{proyecto.nombre}</h1>
           {editando ? (
-            <form className="fila" onSubmit={guardar} aria-label="Editar proyecto">
+            <form id="proyecto-form" className="fila" onSubmit={guardar} aria-label="Editar proyecto">
               <label>
                 Nombre
-                <input value={editando.nombre} onChange={(e) => setEditando({ ...editando, nombre: e.target.value })} maxLength={100} autoFocus />
+                <input id="proyecto-nombre" value={editando.nombre} onChange={(e) => setEditando({ ...editando, nombre: e.target.value })} maxLength={100} autoFocus />
               </label>
               <label>
                 Tipo
-                <input value={editando.tipo} onChange={(e) => setEditando({ ...editando, tipo: e.target.value })} maxLength={100} />
+                <input id="proyecto-tipo" value={editando.tipo} onChange={(e) => setEditando({ ...editando, tipo: e.target.value })} maxLength={100} />
               </label>
               <label className="ancho">
                 Descripción
-                <input value={editando.descripcion} onChange={(e) => setEditando({ ...editando, descripcion: e.target.value })} maxLength={1000} />
+                <input id="proyecto-descripcion" value={editando.descripcion} onChange={(e) => setEditando({ ...editando, descripcion: e.target.value })} maxLength={1000} />
               </label>
-              <button type="submit" disabled={guardando || !editando.nombre.trim()}>Guardar</button>
-              <button type="button" className="secundario" onClick={() => { setEditando(null); setError('') }}>Cancelar</button>
+              <button id="proyecto-guardar" type="submit" disabled={guardando || !editando.nombre.trim()}>Guardar</button>
+              <button id="proyecto-cancelar" type="button" className="secundario" onClick={() => { setEditando(null); setError('') }}>Cancelar</button>
             </form>
           ) : (
             <>
@@ -190,6 +190,7 @@ export default function ProyectoDetallePage() {
                 <dt>Descripción</dt><dd>{proyecto.descripcion ?? '—'}</dd>
               </dl>
               <button
+                id="proyecto-editar"
                 type="button"
                 className="secundario suelto"
                 onClick={() => setEditando({ nombre: proyecto.nombre, tipo: proyecto.tipo ?? '', descripcion: proyecto.descripcion ?? '' })}
@@ -203,7 +204,7 @@ export default function ProyectoDetallePage() {
           <DropZone onFiles={subir} disabled={subiendo} />
 
           {subidas.length > 0 && (
-            <ul className="subidas" aria-label="Subidas">
+            <ul id="subidas" className="subidas" aria-label="Subidas">
               {subidas.map((s, i) => (
                 <li key={i} className={s.estado}>
                   <span>{s.nombre}</span>{' '}
@@ -224,14 +225,14 @@ export default function ProyectoDetallePage() {
               </thead>
               <tbody>
                 {proyecto.documentos.map((d) => (
-                  <tr key={d.id}>
+                  <tr key={d.id} id={`documento-${d.id}`}>
                     <td>{d.nombre}</td>
                     <td>{tamanoLegible(d.tamano)}</td>
                     <td><EstadoAsistente indexado={d.indexado} /></td>
                     <td className="acciones">
-                      {d.visible && <a href={documentUrl(d.id, true)} target="_blank" rel="noopener noreferrer">Ver</a>}
-                      <a href={documentUrl(d.id, false)}>Descargar</a>
-                      <button className="peligro" onClick={() => setBorrando(d)}>Borrar</button>
+                      {d.visible && <a id={`documento-ver-${d.id}`} href={documentUrl(d.id, true)} target="_blank" rel="noopener noreferrer">Ver</a>}
+                      <a id={`documento-descargar-${d.id}`} href={documentUrl(d.id, false)}>Descargar</a>
+                      <button id={`documento-borrar-${d.id}`} className="peligro" onClick={() => setBorrando(d)}>Borrar</button>
                     </td>
                   </tr>
                 ))}
@@ -250,6 +251,7 @@ export default function ProyectoDetallePage() {
         confirmar="Borrar"
         onConfirm={confirmarBorrado}
         onCancel={() => setBorrando(null)}
+        id="confirmar-borrar-documento"
       />
     </main>
   )

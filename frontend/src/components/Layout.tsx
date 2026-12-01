@@ -78,11 +78,12 @@ export default function Layout({ user, onLogout }: { user: User; onLogout: () =>
       <nav className="menu" aria-label="Menú principal">
         <ul>
           {visibles(ENTRADAS).map((e) => (
-            <li key={e.to}><NavLink to={e.to}>{e.texto}</NavLink></li>
+            <li key={e.to}><NavLink id={`menu${e.to.replace('/', '-')}`} to={e.to}>{e.texto}</NavLink></li>
           ))}
         </ul>
         <div className="cuenta" ref={cuenta}>
           <button
+            id="cuenta"
             type="button"
             className={`secundario${enCuenta ? ' active' : ''}`}
             aria-label={`Cuenta de ${user.username}`}
@@ -97,17 +98,17 @@ export default function Layout({ user, onLogout }: { user: User; onLogout: () =>
             <ul id="menu-cuenta" role="menu" aria-label="Cuenta">
               {visibles(CUENTA).map((e) => (
                 <li key={e.to} role="none">
-                  <Link role="menuitem" to={e.to} onClick={() => setAbierto(false)}>{e.texto}</Link>
+                  <Link id={`cuenta${e.to.replace('/', '-')}`} role="menuitem" to={e.to} onClick={() => setAbierto(false)}>{e.texto}</Link>
                 </li>
               ))}
               <li role="none">
-                <button type="button" role="menuitem" className="enlace" onClick={salir}>Cerrar sesión</button>
+                <button id="cuenta-salir" type="button" role="menuitem" className="enlace" onClick={salir}>Cerrar sesión</button>
               </li>
             </ul>
           )}
         </div>
       </nav>
-      {error && <p role="alert" className="error centrado">{error}</p>}
+      {error && <p id="menu-error" role="alert" className="error centrado">{error}</p>}
       <Outlet />
     </div>
   )

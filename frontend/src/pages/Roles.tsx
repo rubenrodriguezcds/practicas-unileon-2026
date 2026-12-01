@@ -74,19 +74,19 @@ export default function Roles() {
     <main className="pagina">
       <h1>Roles</h1>
 
-      <form className="fila" onSubmit={crear} aria-label="Nuevo rol">
+      <form id="roles-form" className="fila" onSubmit={crear} aria-label="Nuevo rol">
         <label>
           Nombre
-          <input value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} maxLength={100} />
+          <input id="roles-nombre" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} maxLength={100} />
         </label>
         <label className="ancho">
           Descripción
-          <input value={nuevo.descripcion} onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })} maxLength={500} />
+          <input id="roles-descripcion" value={nuevo.descripcion} onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })} maxLength={500} />
         </label>
-        <button type="submit" disabled={busy || !nuevo.nombre.trim()}>Crear rol</button>
+        <button id="roles-crear" type="submit" disabled={busy || !nuevo.nombre.trim()}>Crear rol</button>
       </form>
 
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && <p id="roles-error" role="alert" className="error">{error}</p>}
 
       {roles === null ? (
         !error && <p className="hint">Cargando…</p>
@@ -100,37 +100,37 @@ export default function Roles() {
           <tbody>
             {roles.map((rol) =>
               editando?.id === rol.id ? (
-                <tr key={rol.id}>
+                <tr key={rol.id} id={`rol-${rol.id}`}>
                   <td colSpan={4}>
-                    <form className="fila" onSubmit={guardar} aria-label={`Editar ${rol.nombre}`}>
+                    <form id={`rol-form-${rol.id}`} className="fila" onSubmit={guardar} aria-label={`Editar ${rol.nombre}`}>
                       <label>
                         Nombre
-                        <input value={editando.nombre} onChange={(e) => setEditando({ ...editando, nombre: e.target.value })} maxLength={100} autoFocus />
+                        <input id={`rol-nombre-${rol.id}`} value={editando.nombre} onChange={(e) => setEditando({ ...editando, nombre: e.target.value })} maxLength={100} autoFocus />
                       </label>
                       <label className="ancho">
                         Descripción
-                        <input value={editando.descripcion} onChange={(e) => setEditando({ ...editando, descripcion: e.target.value })} maxLength={500} />
+                        <input id={`rol-descripcion-${rol.id}`} value={editando.descripcion} onChange={(e) => setEditando({ ...editando, descripcion: e.target.value })} maxLength={500} />
                       </label>
-                      <button type="submit" disabled={busy || !editando.nombre.trim()}>Guardar</button>
-                      <button type="button" className="secundario" onClick={() => setEditando(null)}>Cancelar</button>
+                      <button id={`rol-guardar-${rol.id}`} type="submit" disabled={busy || !editando.nombre.trim()}>Guardar</button>
+                      <button id={`rol-cancelar-${rol.id}`} type="button" className="secundario" onClick={() => setEditando(null)}>Cancelar</button>
                     </form>
                   </td>
                 </tr>
               ) : (
-                <tr key={rol.id} className={rol.id === seleccionado ? 'seleccionada' : undefined}>
+                <tr key={rol.id} id={`rol-${rol.id}`} className={rol.id === seleccionado ? 'seleccionada' : undefined}>
                   <td>
-                    <button className="enlace" aria-pressed={rol.id === seleccionado} onClick={() => setSeleccionado(rol.id === seleccionado ? null : rol.id)}>
+                    <button id={`rol-ver-usuarios-${rol.id}`} className="enlace" aria-pressed={rol.id === seleccionado} onClick={() => setSeleccionado(rol.id === seleccionado ? null : rol.id)}>
                       {rol.nombre}
                     </button>
                   </td>
                   <td>{rol.descripcion ?? '—'}</td>
                   <td>{rol.num_usuarios}</td>
                   <td className="acciones">
-                    <button className="secundario" disabled={busy}
+                    <button id={`rol-editar-${rol.id}`} className="secundario" disabled={busy}
                       onClick={() => { setError(''); setEditando({ id: rol.id, nombre: rol.nombre, descripcion: rol.descripcion ?? '' }) }}>
                       Editar
                     </button>
-                    <button className="peligro" disabled={busy} onClick={() => borrar(rol)}>Borrar</button>
+                    <button id={`rol-borrar-${rol.id}`} className="peligro" disabled={busy} onClick={() => borrar(rol)}>Borrar</button>
                   </td>
                 </tr>
               ),
@@ -158,7 +158,7 @@ function UsuariosDelRol({ rol }: { rol: Rol }) {
     <section aria-labelledby="usuarios-del-rol">
       <h2 id="usuarios-del-rol">Usuarios con el rol «{rol.nombre}»</h2>
       {error ? (
-        <p role="alert" className="error">{error}</p>
+        <p id="usuarios-del-rol-error" role="alert" className="error">{error}</p>
       ) : usuarios === null ? (
         <p className="hint">Cargando…</p>
       ) : usuarios.length === 0 ? (
@@ -167,7 +167,7 @@ function UsuariosDelRol({ rol }: { rol: Rol }) {
         <table>
           <thead><tr><th>Usuario</th><th>Email</th></tr></thead>
           <tbody>
-            {usuarios.map((u) => <tr key={u.id}><td>{u.username}</td><td>{u.email ?? '—'}</td></tr>)}
+            {usuarios.map((u) => <tr key={u.id} id={`usuario-del-rol-${u.id}`}><td>{u.username}</td><td>{u.email ?? '—'}</td></tr>)}
           </tbody>
         </table>
       )}

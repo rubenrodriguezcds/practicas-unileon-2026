@@ -47,18 +47,18 @@ export default function ResetPassword() {
     <>
       <Logo />
       <main className="card">
-        <form onSubmit={submit}>
+        <form id="reset-form" onSubmit={submit}>
           <h1>Recuperar contraseña</h1>
           <p className="hint">Te enviaremos una contraseña nueva al correo de tu cuenta.</p>
           <label>
             Usuario
-            <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
+            <input id="reset-usuario" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
           </label>
           <Captcha key={captchaKey} onChange={setAltcha} />
-          <button type="submit" disabled={busy || !username || !altcha}>Enviar contraseña nueva</button>
+          <button id="reset-enviar" type="submit" disabled={busy || !username || !altcha}>Enviar contraseña nueva</button>
           {message && <p role="status" className="ok">{message}</p>}
-          {error && <p role="alert" className="error">{error}</p>}
-          <Link to="/login" className="link">Volver a iniciar sesión</Link>
+          {error && <p id="reset-error" role="alert" className="error">{error}</p>}
+          <Link id="reset-volver" to="/login" className="link">Volver a iniciar sesión</Link>
         </form>
       </main>
     </>

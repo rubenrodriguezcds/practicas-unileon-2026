@@ -95,8 +95,8 @@ export default function UsuarioDetalle({ yo, onCambio }: { yo: string; onCambio:
   if (!usuario) {
     return (
       <main className="pagina">
-        <Link to="/usuarios">← Usuarios</Link>
-        {error ? <p role="alert" className="error">{error}</p> : <p className="hint">Cargando…</p>}
+        <Link id="usuario-volver" to="/usuarios">← Usuarios</Link>
+        {error ? <p id="usuario-error" role="alert" className="error">{error}</p> : <p className="hint">Cargando…</p>}
       </main>
     )
   }
@@ -105,10 +105,10 @@ export default function UsuarioDetalle({ yo, onCambio }: { yo: string; onCambio:
 
   return (
     <main className="pagina">
-      <Link to="/usuarios">← Usuarios</Link>
+      <Link id="usuario-volver" to="/usuarios">← Usuarios</Link>
       <h1>{usuario.username}{soyYo && <span className="hint"> (tú)</span>}</h1>
 
-      <form className="fila" onSubmit={guardar} aria-label="Datos del usuario">
+      <form id="usuario-form" className="fila" onSubmit={guardar} aria-label="Datos del usuario">
         <label>
           Usuario
           <input id="editar-usuario" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} maxLength={50} autoComplete="off" />
@@ -121,11 +121,11 @@ export default function UsuarioDetalle({ yo, onCambio }: { yo: string; onCambio:
           <input id="editar-admin" type="checkbox" checked={form.es_admin} disabled={soyYo} onChange={(e) => setForm({ ...form, es_admin: e.target.checked })} />
           Administrador
         </label>
-        <button type="submit" disabled={busy || !form.username.trim()}>Guardar</button>
+        <button id="usuario-guardar" type="submit" disabled={busy || !form.username.trim()}>Guardar</button>
       </form>
       {!form.email.trim() && <p className="hint">Sin email, el usuario no podrá recuperar su contraseña.</p>}
 
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && <p id="usuario-error" role="alert" className="error">{error}</p>}
       {ok && <p role="status" className="ok">{ok}</p>}
 
       <section aria-labelledby="roles-del-usuario">
@@ -137,11 +137,11 @@ export default function UsuarioDetalle({ yo, onCambio }: { yo: string; onCambio:
             <thead><tr><th>Rol</th><th>Descripción</th><th><span className="oculto">Acciones</span></th></tr></thead>
             <tbody>
               {usuario.roles.map((r) => (
-                <tr key={r.id}>
+                <tr key={r.id} id={`usuario-rol-${r.id}`}>
                   <td>{r.nombre}</td>
                   <td>{r.descripcion ?? '—'}</td>
                   <td className="acciones">
-                    <button className="secundario" disabled={busy} aria-label={`Quitar ${r.nombre}`}
+                    <button id={`usuario-quitar-rol-${r.id}`} className="secundario" disabled={busy} aria-label={`Quitar ${r.nombre}`}
                       onClick={() => accion(() => removeUserRole(id, r.id), `Rol «${r.nombre}» quitado.`)}>
                       Quitar
                     </button>
@@ -154,7 +154,7 @@ export default function UsuarioDetalle({ yo, onCambio }: { yo: string; onCambio:
         {roles.length === 0 ? (
           <p className="hint">Todavía no hay roles. Créalos en <Link to="/roles">Roles</Link>.</p>
         ) : disponibles.length > 0 && (
-          <form className="fila" onSubmit={anadirRol} aria-label="Añadir rol">
+          <form id="usuario-rol-form" className="fila" onSubmit={anadirRol} aria-label="Añadir rol">
             <label className="ancho">
               Añadir rol
               <select id="rol-nuevo" value={rolNuevo} onChange={(e) => setRolNuevo(e.target.value)}>
@@ -162,13 +162,13 @@ export default function UsuarioDetalle({ yo, onCambio }: { yo: string; onCambio:
                 {disponibles.map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}
               </select>
             </label>
-            <button type="submit" disabled={busy || !rolNuevo}>Añadir</button>
+            <button id="usuario-anadir-rol" type="submit" disabled={busy || !rolNuevo}>Añadir</button>
           </form>
         )}
       </section>
 
       <div className="barra-acciones">
-        <button className="peligro" disabled={busy || soyYo} title={soyYo ? 'No puedes borrarte a ti mismo' : undefined} onClick={borrar}>
+        <button id="usuario-borrar" className="peligro" disabled={busy || soyYo} title={soyYo ? 'No puedes borrarte a ti mismo' : undefined} onClick={borrar}>
           Borrar usuario
         </button>
       </div>
