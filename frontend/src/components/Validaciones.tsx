@@ -15,19 +15,21 @@
  *    una sola petición para todas se cortaría. Si una falla (p. ej. Ollama caído), lo muestra en
  *    su fila y sigue con la siguiente.
  *  - El mismo formulario sirve para añadir y para editar; editar borra el resultado (lo hace la API).
+ *  - Los tipos de validación y sus campos vienen del catálogo de la API (listValidationTypes): el
+ *    formulario pinta los campos del tipo elegido (texto o número, con id «validacion-<campo>»), así
+ *    que un tipo nuevo en la API aparece aquí sin tocar esta pantalla.
  */
 
-import { useEffect, useState, type SubmitEvent } from 'react'
+import { useEffect, useState } from 'react'
 import {
-  createValidation, deleteValidation, listValidations, runValidation, updateValidation,
-  type ResultadoValidacion, type Validacion, type ValidacionIn,
+  copyTemplate, createValidation, deleteValidation, listTemplates, listValidations, listValidationTypes, runValidation,
+  updateValidation, type Plantilla, type ResultadoValidacion, type TipoValidacion, type Validacion, type ValidacionIn,
 } from '../api/client'
 import ConfirmDialog from './ConfirmDialog'
+import FormularioValidacion, { ConfigValidacion } from './FormularioValidacion'
 
 const mensaje = (err: unknown) => (err instanceof Error ? err.message : 'Error inesperado')
 
-const TIPOS = { patron: 'Patrón', ia: 'Pregunta a la IA' } as const
-const VACIA: ValidacionIn = { nombre: '', tipo: 'patron', criterio: '' }
 
 /** Copia de `errores` sin el de la validación `id`. */
 function sinError(errores: Record<number, string>, id: number) {
@@ -76,7 +78,10 @@ function Pruebas({ resultado }: { resultado: ResultadoValidacion }) {
 
 export default function Validaciones({ proyectoId }: { proyectoId: number }) {
   const [validaciones, setValidaciones] = useState<Validacion[] | null>(null)
-  const [form, setForm] = useState<ValidacionIn>(VACIA)
+  const [tipos, setTipos] = useState<TipoValidacion[]>([])
+  const [plantillas, setPlantillas] = useState<Plantilla[]>([])
+  const [plantilla, setPlantilla] = useState('')
+  const [ok, setOk] = useState('')
   const [editando, setEditando] = useState<number | null>(null)
   const [borrando, setBorrando] = useState<Validacion | null>(null)
   const [errores, setErrores] = useState<Record<number, string>>({})  // fallo al ejecutar, por validación
@@ -85,6 +90,8 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
+    listValidationTypes().then(setTipos).catch((err) => setError(mensaje(err)))
+    listTemplates().then(setPlantillas).catch(() => setPlantillas([]))  // sin plantillas, no se ofrece copiar
     listValidations(proyectoId).then(setValidaciones).catch((err) => setError(mensaje(err)))
   }, [proyectoId])
 
@@ -109,6 +116,7 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
   async function validarTodo() {
     const ids = (validaciones ?? []).map((v) => v.id)
     setBusy(true)
+    setOk('')
     for (const [i, id] of ids.entries()) {
       setProgreso(`Validando ${i + 1} de ${ids.length}…`)
       await ejecutar(id)
@@ -117,11 +125,11 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
     setBusy(false)
   }
 
-  async function guardar(e: SubmitEvent<HTMLFormElement>) {
-    e.preventDefault()
+  /** Guarda la validación del formulario (nueva o la que se edita); true si fue bien. */
+  async function guardar(datos: ValidacionIn): Promise<boolean> {
     setBusy(true)
     setError('')
-    const datos = { ...form, nombre: form.nombre.trim(), criterio: form.criterio.trim() }
+    setOk('')
     try {
       if (editando === null) {
         const nueva = await createValidation(proyectoId, datos)
@@ -131,7 +139,27 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
         setErrores((e) => sinError(e, editando))
         setEditando(null)
       }
-      setForm(VACIA)
+      return true
+    } catch (err) {
+      setError(mensaje(err))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** Copia las validaciones de la plantilla elegida al final de las del proyecto. */
+  async function copiar() {
+    const p = plantillas.find((x) => x.id === Number(plantilla))
+    if (!p) return
+    setBusy(true)
+    setError('')
+    setOk('')
+    try {
+      setValidaciones(await copyTemplate(proyectoId, p.id))
+      setOk(p.num_validaciones === 1 ? `Se ha copiado 1 validación de «${p.nombre}».`
+        : `Se han copiado ${p.num_validaciones} validaciones de «${p.nombre}».`)
+      setPlantilla('')
     } catch (err) {
       setError(mensaje(err))
     } finally {
@@ -151,10 +179,7 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
     }
   }
 
-  function editar(v: Validacion) {
-    setEditando(v.id)
-    setForm({ nombre: v.nombre, tipo: v.tipo, criterio: v.criterio })
-  }
+  const editada = (validaciones ?? []).find((v) => v.id === editando) ?? null
 
   const lista = validaciones ?? []
   const validadas = lista.filter((v) => v.resultado)
@@ -170,6 +195,7 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
       </p>
 
       {error && <p role="alert" className="error">{error}</p>}
+      {ok && <p role="status" className="ok">{ok}</p>}
 
       {validaciones === null ? (
         !error && <p className="hint">Cargando…</p>
@@ -199,7 +225,7 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
                     <td className="estado"><Estado v={v} error={errores[v.id]} /></td>
                     <td>
                       <strong>{v.nombre}</strong>
-                      <br /><span className="hint">{TIPOS[v.tipo]}</span>: <code>{v.criterio}</code>
+                      <br /><ConfigValidacion tipos={tipos} tipo={v.tipo} config={v.config} />
                     </td>
                     <td>
                       {errores[v.id] ? <span className="error">{errores[v.id]}</span> : v.resultado?.explicacion}
@@ -209,7 +235,7 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
                     </td>
                     <td className="acciones">
                       <button className="secundario" disabled={busy} onClick={() => validarUna(v.id)}>Validar</button>
-                      <button className="secundario" disabled={busy} onClick={() => editar(v)}>Editar</button>
+                      <button className="secundario" disabled={busy} onClick={() => setEditando(v.id)}>Editar</button>
                       <button className="peligro" disabled={busy} onClick={() => setBorrando(v)}>Borrar</button>
                     </td>
                   </tr>
@@ -218,32 +244,27 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
             </table>
           )}
 
-          <form className="fila" onSubmit={guardar} aria-label={editando === null ? 'Nueva validación' : 'Editar validación'}>
-            <label>
-              Nombre
-              <input id="validacion-nombre" value={form.nombre} maxLength={200} autoComplete="off"
-                onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
-            </label>
-            <label>
-              Tipo
-              <select id="validacion-tipo" value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value as ValidacionIn['tipo'] })}>
-                <option value="patron">{TIPOS.patron}</option>
-                <option value="ia">{TIPOS.ia}</option>
-              </select>
-            </label>
-            <label className="ancho">
-              {form.tipo === 'patron' ? 'Patrón' : 'Pregunta'}
-              <input id="validacion-criterio" value={form.criterio} maxLength={1000} autoComplete="off"
-                placeholder={form.tipo === 'patron' ? 'p. ej. \\mVLAN\\s*\\d+' : 'p. ej. ¿Está definida la tabla de rutas?'}
-                onChange={(e) => setForm({ ...form, criterio: e.target.value })} />
-            </label>
-            <button type="submit" disabled={busy || !form.nombre.trim() || !form.criterio.trim()}>
-              {editando === null ? 'Añadir' : 'Guardar'}
-            </button>
-            {editando !== null && (
-              <button type="button" className="secundario" onClick={() => { setEditando(null); setForm(VACIA) }}>Cancelar</button>
-            )}
-          </form>
+          <FormularioValidacion
+            key={editando ?? 'nueva'}
+            tipos={tipos}
+            inicial={editada}
+            busy={busy}
+            onGuardar={guardar}
+            onCancelar={() => setEditando(null)}
+          />
+
+          {plantillas.length > 0 && (
+            <div className="fila copiar-plantilla">
+              <label className="ancho">
+                Copiar de una plantilla
+                <select id="validacion-plantilla" value={plantilla} onChange={(e) => setPlantilla(e.target.value)}>
+                  <option value="">Elige una plantilla…</option>
+                  {plantillas.map((p) => <option key={p.id} value={p.id}>{p.nombre} ({p.num_validaciones})</option>)}
+                </select>
+              </label>
+              <button type="button" className="secundario" disabled={busy || !plantilla} onClick={copiar}>Copiar</button>
+            </div>
+          )}
         </>
       )}
 

@@ -10,6 +10,8 @@
  *
  * Notas:
  *  - Nombre, tipo y descripción se editan en el detalle (ProyectoDetalle.tsx), junto a sus documentos.
+ *  - Al crear se puede elegir una plantilla de validaciones (pages/Plantillas.tsx): el proyecto nace con una
+ *    copia de sus validaciones. El desplegable solo aparece si hay plantillas.
  *  - Borrar avisa de cuántos documentos se borrarán con él, porque no se puede deshacer.
  *  - Los errores son los de la API, tal cual («Ya existe un proyecto con ese nombre»…), y tras
  *    cada cambio se vuelve a pedir el listado (como en Roles.tsx).
@@ -17,12 +19,12 @@
 
 import { useEffect, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { createProject, deleteProject, listProjects, type Proyecto } from '../api/client'
+import { createProject, deleteProject, listProjects, listTemplates, type Plantilla, type Proyecto } from '../api/client'
 import ConfirmDialog from '../components/ConfirmDialog'
 
 const mensaje = (err: unknown) => (err instanceof Error ? err.message : 'Error inesperado')
 
-const VACIO = { nombre: '', tipo: '', descripcion: '' }
+const VACIO = { nombre: '', tipo: '', descripcion: '', plantilla: '' }
 
 /** Texto del aviso de borrado según cuántos documentos tiene el proyecto. */
 function avisoBorrado(p: Proyecto) {
@@ -39,11 +41,16 @@ export default function Proyectos() {
   const [nuevo, setNuevo] = useState(VACIO)
   const [borrando, setBorrando] = useState<Proyecto | null>(null)
   const [busy, setBusy] = useState(false)
+  const [plantillas, setPlantillas] = useState<Plantilla[]>([])
 
   const cargar = () => listProjects().then(setProyectos).catch((err) => setError(mensaje(err)))
 
   useEffect(() => {
     listProjects().then(setProyectos).catch((err) => setError(mensaje(err)))
+  }, [])
+
+  useEffect(() => {
+    listTemplates().then(setPlantillas).catch(() => setPlantillas([]))  // sin plantillas, no se ofrece elegir
   }, [])
 
   /** Ejecuta una acción sobre la API; si va bien recarga el listado, si falla muestra el error. */
@@ -64,7 +71,8 @@ export default function Proyectos() {
 
   async function crear(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (await accion(() => createProject(nuevo))) setNuevo(VACIO)
+    const { plantilla, ...datos } = nuevo
+    if (await accion(() => createProject(plantilla ? { ...datos, plantilla_id: Number(plantilla) } : datos))) setNuevo(VACIO)
   }
 
   async function confirmarBorrado() {
@@ -91,6 +99,15 @@ export default function Proyectos() {
           Descripción
           <input value={nuevo.descripcion} onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })} maxLength={1000} />
         </label>
+        {plantillas.length > 0 && (
+          <label>
+            Plantilla de validaciones
+            <select id="proyecto-plantilla" value={nuevo.plantilla} onChange={(e) => setNuevo({ ...nuevo, plantilla: e.target.value })}>
+              <option value="">Ninguna</option>
+              {plantillas.map((p) => <option key={p.id} value={p.id}>{p.nombre} ({p.num_validaciones})</option>)}
+            </select>
+          </label>
+        )}
         <button type="submit" disabled={busy || !nuevo.nombre.trim()}>Crear proyecto</button>
       </form>
 
