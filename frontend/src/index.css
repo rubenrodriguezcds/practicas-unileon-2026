@@ -34,7 +34,14 @@ altcha-widget { --altcha-max-width: 100%; }
 .menu a { display: block; padding: 0.4rem 0.75rem; border-radius: 0.375rem; color: #1f2937; text-decoration: none; }
 .menu a:hover { background: #f3f4f6; }
 .menu a.active { background: #dbeafe; color: #1d4ed8; font-weight: 600; }
-.usuario { color: #4b5563; font-size: 0.9rem; }
+/* Desplegable de la cuenta, arriba a la derecha (Usuarios, Roles, Cerrar sesión). */
+.cuenta { position: relative; }
+.cuenta > button { padding: 0.4rem 0.75rem; font-size: 0.9rem; }
+.cuenta > button.active { background: #dbeafe; color: #1d4ed8; font-weight: 600; }
+.cuenta [role="menu"] { position: absolute; right: 0; top: calc(100% + 0.35rem); z-index: 10; min-width: 11rem; margin: 0; padding: 0.35rem; list-style: none; display: flex; flex-direction: column; gap: 0.1rem; background: #fff; border-radius: 0.5rem; box-shadow: 0 4px 16px rgb(0 0 0 / 0.15); }
+.cuenta [role="menuitem"] { display: block; width: 100%; padding: 0.45rem 0.75rem; border-radius: 0.375rem; color: #1f2937; font-size: 0.95rem; text-align: left; text-decoration: none; }
+.cuenta [role="menuitem"]:hover { background: #f3f4f6; }
+.cuenta button.enlace[role="menuitem"] { color: #b91c1c; }
 .centrado { text-align: center; margin-top: 1rem; }
 
 /* Variantes de botón: secundario (gris), peligro (rojo) y con aspecto de enlace. */
