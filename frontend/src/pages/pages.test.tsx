@@ -162,6 +162,7 @@ describe('Layout (menú)', () => {
     const menu = screen.getByRole('menu')
     expect(within(menu).getByRole('menuitem', { name: 'Usuarios' })).toHaveAttribute('href', '/usuarios')
     expect(within(menu).getByRole('menuitem', { name: 'Roles' })).toHaveAttribute('href', '/roles')
+    expect(within(menu).getByRole('menuitem', { name: 'Plantillas' })).toHaveAttribute('href', '/plantillas')
     expect(within(menu).getByRole('menuitem', { name: 'Cerrar sesión' })).toBeInTheDocument()
   })
 

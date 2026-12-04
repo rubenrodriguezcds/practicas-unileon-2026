@@ -17,7 +17,7 @@ from app import db, embeddings, llm
 from app.main import create_app
 from tests.factories import FakeDB, make_settings, solve_captcha
 
-RUTAS = {"nombre": "Tabla de rutas", "tipo": "ia", "criterio": "¿Está definida la tabla de rutas?"}
+RUTAS = {"nombre": "Tabla de rutas", "tipo": "ia", "config": {"pregunta": "¿Está definida la tabla de rutas?"}}
 VECTOR = [0.5] * 1024
 
 

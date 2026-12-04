@@ -16,7 +16,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import {
-  ApiError, createProject, deleteDocument, deleteProject, getProject, listProjects, updateProject, uploadDocument,
+  ApiError, createProject, deleteDocument, deleteProject, getProject, listProjects, listTemplates, updateProject, uploadDocument,
   type Proyecto, type ProyectoDetalle,
 } from '../api/client'
 import ProyectoDetallePage from './ProyectoDetalle'
@@ -32,6 +32,8 @@ vi.mock('../api/client', async (orig) => ({
   deleteDocument: vi.fn(),
   updateProject: vi.fn(),
   listValidations: vi.fn().mockResolvedValue([]),
+  listValidationTypes: vi.fn().mockResolvedValue([]),
+  listTemplates: vi.fn().mockResolvedValue([]),
 }))
 
 beforeAll(() => {
@@ -101,6 +103,27 @@ describe('Proyectos (listado)', () => {
     expect(createProject).toHaveBeenCalledWith({ nombre: 'Nuevo', tipo: 'Externo', descripcion: '' })
     await waitFor(() => expect(listProjects).toHaveBeenCalledTimes(2))
     expect(screen.getByLabelText('Nombre')).toHaveValue('')
+  })
+
+  it('al crear se puede elegir una plantilla de validaciones, que se manda con su id', async () => {
+    vi.mocked(listTemplates).mockResolvedValue([{ id: 4, nombre: 'Proyecto de red', descripcion: null, num_validaciones: 3 }])
+    vi.mocked(createProject).mockResolvedValue({ ...APP, id: 3, nombre: 'Red Sur' })
+    render(<MemoryRouter><Proyectos /></MemoryRouter>)
+    const form = screen.getByRole('form', { name: 'Nuevo proyecto' })
+    const select = await within(form).findByLabelText('Plantilla de validaciones')
+    expect(select).toHaveAttribute('id', 'proyecto-plantilla')
+    await userEvent.type(within(form).getByLabelText('Nombre'), 'Red Sur')
+    await userEvent.selectOptions(select, 'Proyecto de red (3)')
+    await userEvent.click(within(form).getByRole('button', { name: 'Crear proyecto' }))
+    expect(createProject).toHaveBeenCalledWith({ nombre: 'Red Sur', tipo: '', descripcion: '', plantilla_id: 4 })
+    expect(select).toHaveValue('')
+  })
+
+  it('sin plantillas no aparece el desplegable', async () => {
+    vi.mocked(listTemplates).mockResolvedValue([])
+    render(<MemoryRouter><Proyectos /></MemoryRouter>)
+    await screen.findByRole('form', { name: 'Nuevo proyecto' })
+    expect(screen.queryByLabelText('Plantilla de validaciones')).not.toBeInTheDocument()
   })
 
   it('«Crear proyecto» está desactivado con el nombre vacío', async () => {

@@ -32,6 +32,7 @@ const ENTRADAS = [
 const CUENTA = [
   { to: '/usuarios', texto: 'Usuarios', soloAdmin: true },
   { to: '/roles', texto: 'Roles', soloAdmin: true },
+  { to: '/plantillas', texto: 'Plantillas', soloAdmin: true },
 ]
 
 /**

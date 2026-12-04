@@ -76,10 +76,13 @@ class FakeDB:
         self.fragmentos = {}  # documento_id → número de trozos
         self.resultados_busqueda = []  # lo que devuelve search_fragments
         self.busquedas = []  # (vector, texto, proyecto_id) de cada búsqueda
-        self.validaciones = {}  # id → {"proyecto_id", "nombre", "tipo", "criterio", "orden"}
+        self.validaciones = {}  # id → {"proyecto_id", "nombre", "tipo", "config", "orden"}
         self.resultados = {}  # validacion_id → {"estado", "explicacion", "resumen", "fragmentos", "ejecutada"}
         self.pruebas = {}  # fragmento_id → {"documento_id", "documento", "paginas", "texto"}
         self.next_validation_id = 1
+        self.plantillas = {}  # id → {"nombre", "descripcion"}
+        self.plantilla_validaciones = {}  # id → {"plantilla_id", "nombre", "tipo", "config", "orden"}
+        self.next_template_id = self.next_template_validation_id = 1
         self.trozos = {}  # fragmento_id → {"proyecto_id", "documento_id", "texto"} (para los patrones)
         self.next_project_id = 1
         self.next_document_id = 1
@@ -105,7 +108,9 @@ class FakeDB:
                      "add_user_role", "remove_user_role", "search_fragments",
                      "patron_valido", "list_validations", "create_validation", "update_validation",
                      "delete_validation", "get_validation", "run_pattern", "save_result", "document_counts",
-                     "get_fragments"):
+                     "get_fragments", "list_templates", "create_template", "update_template", "delete_template",
+                     "get_template", "add_template_validation", "update_template_validation",
+                     "delete_template_validation", "copy_template", "template_exists"):
             monkeypatch.setattr(db, name, getattr(self, name))
         return FakeConn(self)
 
@@ -349,18 +354,18 @@ class FakeDB:
         vids = [v for v, val in self.validaciones.items() if val["proyecto_id"] == pid]
         return [self._validacion(v) for v in sorted(vids, key=lambda v: (self.validaciones[v]["orden"], v))]
 
-    def create_validation(self, conn, pid, nombre, tipo, criterio):
+    def create_validation(self, conn, pid, nombre, tipo, config):
         if pid not in self.proyectos:
             return None
         orden = max((v["orden"] for v in self.validaciones.values() if v["proyecto_id"] == pid), default=0) + 1
         vid, self.next_validation_id = self.next_validation_id, self.next_validation_id + 1
-        self.validaciones[vid] = {"proyecto_id": pid, "nombre": nombre, "tipo": tipo, "criterio": criterio, "orden": orden}
+        self.validaciones[vid] = {"proyecto_id": pid, "nombre": nombre, "tipo": tipo, "config": dict(config), "orden": orden}
         return self._validacion(vid)
 
-    def update_validation(self, conn, vid, nombre, tipo, criterio):
+    def update_validation(self, conn, vid, nombre, tipo, config):
         if vid not in self.validaciones:
             return None
-        self.validaciones[vid].update(nombre=nombre, tipo=tipo, criterio=criterio)
+        self.validaciones[vid].update(nombre=nombre, tipo=tipo, config=dict(config))
         self.resultados.pop(vid, None)
         return self._validacion(vid)
 
@@ -387,7 +392,8 @@ class FakeDB:
         coinciden = [fid for fid, t in sorted(self.trozos.items(), key=lambda x: (x[1]["documento_id"], x[0]))
                      if t["proyecto_id"] == pid and regex.search(_sin_acentos(t["texto"]))]
         primeros = list({self.trozos[f]["documento_id"]: f for f in reversed(coinciden)}.values())[::-1]
-        return {"trozos": len(coinciden), "documentos": len(primeros), "fragmentos": primeros,
+        apariciones = sum(len(regex.findall(_sin_acentos(self.trozos[f]["texto"]))) for f in coinciden)
+        return {"trozos": len(coinciden), "apariciones": apariciones, "documentos": len(primeros), "fragmentos": primeros,
                 **self.document_counts(conn, pid)}
 
     def document_counts(self, conn, pid):
@@ -401,3 +407,78 @@ class FakeDB:
     def save_result(self, conn, vid, estado, explicacion, fragmentos, resumen=None):
         self.resultados[vid] = {"estado": estado, "explicacion": explicacion, "resumen": resumen,
                                 "fragmentos": list(fragmentos), "ejecutada": "2026-11-27T12:00:00+00:00"}
+
+    # --- Plantillas ---
+
+    def _plantilla(self, pid):
+        n = sum(1 for v in self.plantilla_validaciones.values() if v["plantilla_id"] == pid)
+        return {"id": pid, **self.plantillas[pid], "num_validaciones": n}
+
+    def _nombre_libre(self, nombre, salvo=None):
+        if any(p["nombre"].lower() == nombre.lower() for i, p in self.plantillas.items() if i != salvo):
+            raise db.NombreDuplicado
+
+    def list_templates(self, conn):
+        return sorted((self._plantilla(p) for p in self.plantillas), key=lambda p: p["nombre"].lower())
+
+    def create_template(self, conn, nombre, descripcion):
+        self._nombre_libre(nombre)
+        pid, self.next_template_id = self.next_template_id, self.next_template_id + 1
+        self.plantillas[pid] = {"nombre": nombre, "descripcion": descripcion}
+        return self._plantilla(pid)
+
+    def update_template(self, conn, pid, nombre, descripcion):
+        if pid not in self.plantillas:
+            return None
+        self._nombre_libre(nombre, salvo=pid)
+        self.plantillas[pid] = {"nombre": nombre, "descripcion": descripcion}
+        return self._plantilla(pid)
+
+    def delete_template(self, conn, pid):
+        if self.plantillas.pop(pid, None) is None:
+            return False
+        self.plantilla_validaciones = {i: v for i, v in self.plantilla_validaciones.items() if v["plantilla_id"] != pid}
+        return True
+
+    def _de_plantilla(self, pid):
+        return sorted(((i, v) for i, v in self.plantilla_validaciones.items() if v["plantilla_id"] == pid),
+                      key=lambda x: (x[1]["orden"], x[0]))
+
+    def get_template(self, conn, pid):
+        if pid not in self.plantillas:
+            return None
+        return {**self._plantilla(pid), "validaciones": [{"id": i, **v} for i, v in self._de_plantilla(pid)]}
+
+    def add_template_validation(self, conn, pid, nombre, tipo, config):
+        if pid not in self.plantillas:
+            return None
+        orden = max((v["orden"] for _, v in self._de_plantilla(pid)), default=0) + 1
+        vid, self.next_template_validation_id = self.next_template_validation_id, self.next_template_validation_id + 1
+        self.plantilla_validaciones[vid] = {"plantilla_id": pid, "nombre": nombre, "tipo": tipo,
+                                            "config": dict(config), "orden": orden}
+        return {"id": vid, **self.plantilla_validaciones[vid]}
+
+    def update_template_validation(self, conn, pid, vid, nombre, tipo, config):
+        v = self.plantilla_validaciones.get(vid)
+        if v is None or v["plantilla_id"] != pid:
+            return None
+        v.update(nombre=nombre, tipo=tipo, config=dict(config))
+        return {"id": vid, **v}
+
+    def delete_template_validation(self, conn, pid, vid):
+        v = self.plantilla_validaciones.get(vid)
+        if v is None or v["plantilla_id"] != pid:
+            return False
+        del self.plantilla_validaciones[vid]
+        return True
+
+    def template_exists(self, conn, pid):
+        return pid in self.plantillas
+
+    def copy_template(self, conn, proyecto_id, pid):
+        if proyecto_id not in self.proyectos or pid not in self.plantillas:
+            return None
+        for _, v in self._de_plantilla(pid):
+            self.create_validation(conn, proyecto_id, v["nombre"], v["tipo"], v["config"])
+        return len(self._de_plantilla(pid))
+
