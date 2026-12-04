@@ -131,7 +131,7 @@ export default function PlantillaDetalle() {
         {plantilla.validaciones.length === 0 ? (
           <p className="hint">Esta plantilla todavía no tiene validaciones.</p>
         ) : (
-          <table>
+          <table className="tarjetas">
             <thead><tr><th>Validación</th><th><span className="oculto">Acciones</span></th></tr></thead>
             <tbody>
               {plantilla.validaciones.map((v) => (

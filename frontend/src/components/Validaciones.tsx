@@ -2,8 +2,8 @@
  * Sección «Validación» de la ficha del proyecto: qué tiene que aparecer en sus documentos y si aparece.
  *
  * Para qué: el director de proyectos define validaciones («aparecen las VLAN», «está la tabla de
- * rutas»…) y ve de un vistazo cuáles se cumplen (✅), cuáles no (❌) y cuáles fallaron al
- * comprobarse (⚠️), con la explicación y, al desplegar, todos los documentos donde aparece (las
+ * rutas»…) y ve de un vistazo cuáles se cumplen (✓ verde), cuáles no (✗ rojo) y cuáles fallaron al
+ * comprobarse (! ámbar), con la explicación y, al desplegar, todos los documentos donde aparece (las
  * pruebas) y, en las de IA, un resumen corto. Así puede
  * rechazar un proyecto con la documentación incompleta. Diseño en
  * docs/superpowers/specs/2026-11-27-validaciones-design.md.
@@ -40,12 +40,26 @@ function sinError(errores: Record<number, string>, id: number) {
   return copia
 }
 
+/** Trazo de cada icono de estado (viewBox 0 0 16 16), dentro de un círculo de su color (index.css). */
+const TRAZOS = {
+  ok: 'M4.5 8.3l2.3 2.3 4.7-5',
+  falla: 'M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6',
+  error: 'M8 4.3v4.6M8 11.6v.1',
+  sin: 'M5 8h6',
+}
+
 /** Icono del estado, con su texto para lectores de pantalla. */
 function Estado({ v, error }: { v: Validacion; error?: string }) {
-  const [icono, texto] = error ? ['⚠️', 'Error']
-    : !v.resultado ? ['—', 'Sin validar']
-    : { ok: ['✅', 'Cumple'], falla: ['❌', 'No cumple'], error: ['⚠️', 'Error'] }[v.resultado.estado]
-  return <span role="img" aria-label={texto} title={texto}>{icono}</span>
+  const [clase, texto] = (error ? ['error', 'Error']
+    : !v.resultado ? ['sin', 'Sin validar']
+    : { ok: ['ok', 'Cumple'], falla: ['falla', 'No cumple'], error: ['error', 'Error'] }[v.resultado.estado]) as [keyof typeof TRAZOS, string]
+  return (
+    <span role="img" aria-label={texto} title={texto} className={`icono-estado ${clase}`}>
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d={TRAZOS[clase]} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  )
 }
 
 /** «diseño_red.pdf · pág. 3» (Word no tiene páginas fijas: solo el nombre). */
@@ -218,7 +232,7 @@ export default function Validaciones({ proyectoId, admin = true }: { proyectoId:
           {lista.length === 0 ? (
             <p className="hint">Este proyecto todavía no tiene validaciones.</p>
           ) : (
-            <table>
+            <table className="tarjetas">
               <thead>
                 <tr><th><span className="oculto">Estado</span></th><th>Validación</th><th>Resultado</th><th><span className="oculto">Acciones</span></th></tr>
               </thead>
