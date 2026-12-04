@@ -56,9 +56,9 @@ function tamanoLegible(bytes: number) {
 /** Texto de la columna «Asistente»; el motivo del error se ve entero al pasar el ratón. */
 function EstadoAsistente({ indexado }: { indexado: Indexado }) {
   switch (indexado.estado) {
-    case 'pendiente': return <span>Pendiente</span>
-    case 'procesando': return <span>Indexando…</span>
-    case 'hecho': return <span>Listo ({indexado.fragmentos} trozos)</span>
+    case 'pendiente': return <span className="etiqueta">Pendiente</span>
+    case 'procesando': return <span className="etiqueta procesando">Indexando…</span>
+    case 'hecho': return <span className="etiqueta hecho">Listo ({indexado.fragmentos} trozos)</span>
     case 'error': return <span className="error" title={indexado.error ?? ''}>Error: {indexado.error}</span>
   }
 }
@@ -223,7 +223,7 @@ export default function ProyectoDetallePage({ admin = true }: { admin?: boolean 
           {proyecto.documentos.length === 0 ? (
             <p className="hint">Este proyecto todavía no tiene documentos.</p>
           ) : (
-            <table>
+            <table className="tarjetas">
               <thead>
                 <tr><th>Nombre</th><th>Tamaño</th><th>Asistente</th><th><span className="oculto">Acciones</span></th></tr>
               </thead>
@@ -231,8 +231,8 @@ export default function ProyectoDetallePage({ admin = true }: { admin?: boolean 
                 {proyecto.documentos.map((d) => (
                   <tr key={d.id}>
                     <td>{d.nombre}</td>
-                    <td>{tamanoLegible(d.tamano)}</td>
-                    <td><EstadoAsistente indexado={d.indexado} /></td>
+                    <td className="compacto">{tamanoLegible(d.tamano)}</td>
+                    <td className="compacto"><EstadoAsistente indexado={d.indexado} /></td>
                     <td className="acciones">
                       {d.visible && <a href={documentUrl(d.id, true)} target="_blank" rel="noopener noreferrer">Ver</a>}
                       <a href={documentUrl(d.id, false)}>Descargar</a>

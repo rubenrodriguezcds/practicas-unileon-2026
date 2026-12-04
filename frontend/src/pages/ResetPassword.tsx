@@ -18,6 +18,7 @@ import { Link } from 'react-router-dom'
 import { resetPassword } from '../api/client'
 import Captcha from '../components/Captcha'
 import Logo from '../components/Logo'
+import Marca from '../components/Marca'
 
 export default function ResetPassword() {
   const [username, setUsername] = useState('')
@@ -47,6 +48,7 @@ export default function ResetPassword() {
     <>
       <Logo />
       <main className="card">
+        <Marca />
         <form onSubmit={submit}>
           <h1>Recuperar contraseña</h1>
           <p className="hint">Te enviaremos una contraseña nueva al correo de tu cuenta.</p>

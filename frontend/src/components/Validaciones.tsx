@@ -218,7 +218,7 @@ export default function Validaciones({ proyectoId, admin = true }: { proyectoId:
           {lista.length === 0 ? (
             <p className="hint">Este proyecto todavía no tiene validaciones.</p>
           ) : (
-            <table>
+            <table className="tarjetas">
               <thead>
                 <tr><th><span className="oculto">Estado</span></th><th>Validación</th><th>Resultado</th><th><span className="oculto">Acciones</span></th></tr>
               </thead>

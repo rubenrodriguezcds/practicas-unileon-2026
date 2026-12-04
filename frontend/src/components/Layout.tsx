@@ -21,6 +21,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { logout, type User } from '../api/client'
+import Marca from './Marca'
 
 /** Secciones de trabajo, a la izquierda. `soloAdmin` las esconde a quien no es administrador. */
 const ENTRADAS = [
@@ -77,6 +78,7 @@ export default function Layout({ user, onLogout }: { user: User; onLogout: () =>
   return (
     <div className="app">
       <nav className="menu" aria-label="Menú principal">
+        <Link to="/proyectos" className="enlace-marca" aria-label="Gestor documental, ir a Proyectos"><Marca /></Link>
         <ul>
           {visibles(ENTRADAS).map((e) => (
             <li key={e.to}><NavLink to={e.to}>{e.texto}</NavLink></li>
