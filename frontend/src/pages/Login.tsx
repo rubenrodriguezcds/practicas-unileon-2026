@@ -13,11 +13,14 @@
  * espera respuesta, para no enviar peticiones vacías ni duplicadas. Tras un fallo el captcha se
  * reinicia con un reto nuevo (cada reto vale una sola vez). El error usa role="alert" para que
  * los lectores de pantalla lo anuncien.
+ *
+ * Con el captcha desactivado (ALTCHA_ENABLED=false, para tests o desarrollo) no se pinta el widget ni
+ * se espera a resolverlo: lo pregunta a la API al montarse (captchaActivo).
  */
 
-import { useState, type SubmitEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { login, type User } from '../api/client'
+import { captchaActivo, login, type User } from '../api/client'
 import Captcha from '../components/Captcha'
 import Logo from '../components/Logo'
 
@@ -36,6 +39,12 @@ export default function Login({ onLogin, initialError = '' }: { onLogin: (user: 
   const [busy, setBusy] = useState(false)
   const [altcha, setAltcha] = useState<string | null>(null)
   const [captchaKey, setCaptchaKey] = useState(0)
+  // Hasta saber la respuesta se trata como activo: el botón espera, que es lo seguro.
+  const [conCaptcha, setConCaptcha] = useState(true)
+
+  useEffect(() => {
+    captchaActivo().then(setConCaptcha)
+  }, [])
 
   /** Envía las credenciales; ante error muestra el mensaje, reinicia el captcha y rehabilita el botón. */
   async function submit(e: SubmitEvent<HTMLFormElement>) {
@@ -66,8 +75,8 @@ export default function Login({ onLogin, initialError = '' }: { onLogin: (user: 
             Contraseña
             <input id="login-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
           </label>
-          <Captcha key={captchaKey} onChange={setAltcha} />
-          <button id="login-entrar" type="submit" disabled={busy || !username || !password || !altcha}>Entrar</button>
+          {conCaptcha && <Captcha key={captchaKey} onChange={setAltcha} />}
+          <button id="login-entrar" type="submit" disabled={busy || !username || !password || (conCaptcha && !altcha)}>Entrar</button>
           {error && <p id="login-error" role="alert" className="error">{error}</p>}
           <Link id="login-olvide" to="/reset-password" className="link">¿Olvidaste tu contraseña?</Link>
         </form>

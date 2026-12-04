@@ -9,7 +9,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  ApiError, addUserRole, createProject, createRole, createUser, deleteDocument, deleteProject, deleteRole,
+  ApiError, addUserRole, captchaActivo, createProject, createRole, createUser, deleteDocument, deleteProject, deleteRole,
   deleteUser, deleteUsers, documentUrl, getProject, getUser, listProjects, listRoles, listUsers, login, me,
   removeUserRole, resetPassword, roleUsers, searchFragments, updateProject, updateRole, updateUser, uploadDocument,
 } from './client'
@@ -21,6 +21,18 @@ const reply = (status: number, body?: unknown) =>
   )
 
 afterEach(() => vi.unstubAllGlobals())
+
+describe('captchaActivo', () => {
+  it('lee el estado de la API', async () => {
+    vi.stubGlobal('fetch', reply(200, { activo: false }))
+    expect(await captchaActivo()).toBe(false)
+  })
+
+  it('si la API no responde, lo da por activo (lo seguro)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    expect(await captchaActivo()).toBe(true)
+  })
+})
 
 describe('client', () => {
   it('login hace POST con JSON y devuelve el usuario', async () => {
