@@ -23,6 +23,7 @@ import { Link } from 'react-router-dom'
 import { captchaActivo, login, type User } from '../api/client'
 import Captcha from '../components/Captcha'
 import Logo from '../components/Logo'
+import Marca from '../components/Marca'
 
 /**
  * Formulario de inicio de sesión.
@@ -65,6 +66,7 @@ export default function Login({ onLogin, initialError = '' }: { onLogin: (user: 
     <>
       <Logo />
       <main className="card">
+        <Marca />
         <form id="login-form" onSubmit={submit}>
           <h1>Iniciar sesión</h1>
           <label>

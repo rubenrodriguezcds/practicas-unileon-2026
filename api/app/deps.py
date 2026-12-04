@@ -14,7 +14,11 @@ el id no cambia. Por qué se consulta la bbdd cada vez y no se guarda es_admin e
 le quita el permiso a alguien, deja de tenerlo en su siguiente petición, sin esperar a que cierre
 sesión. Si el usuario de la sesión ya no existe, la sesión se borra y se responde 401.
 
-Quién lo usa: routers/auth.py (/me), routers/roles.py y routers/usuarios.py.
+Lo que puede hacer cada uno (reunión del 04-12): cualquier usuario con sesión VE proyectos,
+documentos y validaciones, ejecuta validaciones y busca (`require_user`); crear, editar y borrar,
+las plantillas, los usuarios y los roles son solo del administrador (`require_admin`).
+
+Quién lo usa: routers/auth.py (/me), roles, usuarios, proyectos, validaciones, plantillas y busqueda.
 """
 
 from fastapi import Depends, HTTPException, Request
@@ -37,6 +41,15 @@ def current_user(request: Request, conn) -> dict:
         request.session.clear()
         raise HTTPException(401, "No autenticado")
     return user
+
+
+def require_user(request: Request, conn=Depends(get_conn)) -> dict:
+    """Dependencia: exige una sesión, de cualquier usuario. Devuelve el usuario de la sesión.
+
+    Raises:
+        HTTPException: 401 sin sesión.
+    """
+    return current_user(request, conn)
 
 
 def require_admin(request: Request, conn=Depends(get_conn)) -> dict:

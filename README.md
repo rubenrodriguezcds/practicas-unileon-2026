@@ -34,6 +34,19 @@
 > **Asistente IA, fase 1:** cada documento subido se lee (Docling), se trocea y se vectoriza
 > (bge-m3 en Ollama) en segundo plano; la ficha del proyecto muestra su estado y la página
 > «Buscador» permite probar la búsqueda por significado y por palabras.
+>
+> **Validaciones de contenido:** cada proyecto tiene una lista de cosas que tienen que aparecer en
+> sus documentos (patrones de texto, un mínimo de apariciones o preguntas a la IA) con su ✅/❌, los
+> documentos donde aparecen y un resumen de la IA. Los tipos de validación no están fijos en el
+> código (catálogo en `api/app/validadores/`) y las **plantillas** («Proyecto de red») se copian a
+> los proyectos del mismo tipo.
+>
+> **Permisos:** cualquier usuario con sesión ve proyectos, documentos y validaciones, ejecuta
+> validaciones y busca; crear, editar, borrar, las plantillas, los usuarios y los roles son solo del
+> administrador.
+>
+> **Navegación:** la pantalla principal es Proyectos; el menú tiene Proyectos y Buscador, y el
+> desplegable de la cuenta (arriba a la derecha) Usuarios, Roles, Plantillas y Cerrar sesión.
 
 ## Arquitectura
 
@@ -123,7 +136,8 @@ docker compose ps             # db (healthy) y web (Up)
 | `SMTP_TLS` | `starttls` (puerto 587, Brevo y Gmail; por defecto), `ssl` (465) o `none` |
 | `OLLAMA_URL` | Dónde está Ollama (embeddings del asistente). En desarrollo, el túnel SSH al servidor: `http://host.docker.internal:11435` (por defecto); en el servidor, `http://localhost:11434` |
 | `EMBEDDINGS_MODELO` | Modelo de embeddings en Ollama. Por defecto `bge-m3` (1024 dimensiones, el tamaño de la tabla) |
-| `CHAT_MODELO` | Modelo de chat en Ollama para el resumen con IA del buscador. Por defecto `gemma4:e2b` |
+| `CHAT_MODELO` | Modelo de chat en Ollama para el resumen con IA del buscador y las validaciones con IA. Por defecto `gemma4:e2b` |
+| `VALIDACION_UMBRAL` | Parecido mínimo (0-1) para que un trozo se le pase a la IA en una validación de tipo pregunta. Por defecto `0.35` (bajo a propósito: solo descarta lo claramente ajeno) |
 | `E2E_PASSWORD` | Solo para los tests de Selenium (`e2e/`): contraseña con la que entran si la del admin ya no es `APP_ADMIN_PASSWORD`. Ver [e2e/README.md](e2e/README.md) |
 
 Para generar un `APP_SECRET` o un `ALTCHA_HMAC_KEY`:
@@ -154,10 +168,13 @@ python -c "import secrets;print(secrets.token_hex(32))"
 |---|---|
 | Aplicación web | http://localhost/login |
 | Recuperar contraseña | http://localhost/reset-password (o «¿Olvidaste tu contraseña?» en el login) |
-| Gestión de usuarios (solo administrador) | http://localhost/usuarios (o «Usuarios» en el menú) |
-| Gestión de roles (solo administrador) | http://localhost/roles (o «Roles» en el menú) |
-| Gestión de proyectos y documentos (solo administrador) | http://localhost/proyectos (o «Proyectos» en el menú) |
-| Buscador del asistente (solo administrador) | http://localhost/buscador (o «Buscador» en el menú); necesita el túnel a Ollama |
+| Pantalla principal | http://localhost/proyectos (al entrar se abre Proyectos) |
+| Proyectos y documentos | http://localhost/proyectos (o «Proyectos» en el menú). Todos los usuarios los ven; solo el administrador crea, edita, sube y borra |
+| Validaciones de un proyecto | Sección «Validación» de la ficha del proyecto: añadir, «Validar todo», «Copiar de una plantilla»; las de IA necesitan el túnel a Ollama |
+| Buscador del asistente | http://localhost/buscador (o «Buscador» en el menú); necesita el túnel a Ollama |
+| Gestión de usuarios (solo administrador) | http://localhost/usuarios (o desplegable de la cuenta → «Usuarios») |
+| Gestión de roles (solo administrador) | http://localhost/roles (o desplegable de la cuenta → «Roles») |
+| Plantillas de validaciones (solo administrador) | http://localhost/plantillas (o desplegable de la cuenta → «Plantillas») |
 | Ver lo indexado | Columna «Asistente» en la ficha del proyecto, o en la bbdd: `SELECT documento_id, orden, titulos, paginas, left(texto, 80) FROM fragmentos;` |
 | Estado de la API | http://localhost/api/health |
 | Documentación de la API | http://localhost/api/docs |
@@ -212,7 +229,7 @@ python -c "import secrets;print(secrets.token_hex(32))"
 | ![PUT](https://img.shields.io/badge/PUT-fca130?style=flat-square) | `/api/usuarios/{id}/roles/{rol_id}` | 204 asocia el rol · 404 usuario o rol inexistente |
 | ![DELETE](https://img.shields.io/badge/DELETE-f93e3e?style=flat-square) | `/api/usuarios/{id}/roles/{rol_id}` | 204 quita el rol |
 
-**Proyectos y documentos** (solo administrador: 401 sin sesión, **403** si el usuario no es administrador):
+**Proyectos y documentos** (401 sin sesión; los GET, cualquier usuario; POST, PUT y DELETE, **403** si no es administrador):
 
 | Método | Ruta | Respuesta |
 |---|---|---|
@@ -225,12 +242,39 @@ python -c "import secrets;print(secrets.token_hex(32))"
 | ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/documentos/{id}` (`?ver=1` para abrirlo en el navegador) | 200 el archivo · 404 · 303 al login si se abre desde el navegador sin sesión |
 | ![DELETE](https://img.shields.io/badge/DELETE-f93e3e?style=flat-square) | `/api/documentos/{id}` | 204 · 404 |
 
-**Buscador del asistente** (solo administrador; necesita Ollama, ver `OLLAMA_URL`):
+**Buscador del asistente** (cualquier usuario con sesión; necesita Ollama, ver `OLLAMA_URL`):
 
 | Método | Ruta | Respuesta |
 |---|---|---|
 | ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/busqueda?q=<pregunta>&proyecto_id=<opcional>` | 200 hasta 10 trozos de más a menos parecido (`documento`, `proyecto`, `titulos`, `paginas`, `texto`, `puntuacion_vector`, `puntuacion_texto`, `puntuacion`) · 422 pregunta vacía o de más de 500 caracteres · 502 Ollama da error (p. ej. modelo no descargado) · 503 Ollama no responde |
 | ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/busqueda/resumen?q=<pregunta>&proyecto_id=<opcional>` | 200 `{"resumen", "fuentes"}`: párrafo de IA que cita `[1]`…`[n]`, los `n` primeros resultados de la misma búsqueda (`resumen: null` si no hay resultados, sin llamar al modelo) · mismos 422 · 502/503 si falla Ollama |
+
+**Validaciones de contenido** (ver, ejecutar y el catálogo, cualquier usuario con sesión; crear, editar, borrar y copiar de una plantilla, **403** si no es administrador. Los tipos y sus campos los da `GET /api/tipos-validacion`):
+
+| Método | Ruta | Respuesta |
+|---|---|---|
+| ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/tipos-validacion` | 200 los tipos disponibles (`codigo`, `nombre`, `descripcion`, `campos`) |
+| ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/proyectos/{id}/validaciones` | 200 validaciones del proyecto en orden, con su último `resultado` (`estado`, `explicacion`, `resumen`, `pruebas`) · 404 |
+| ![POST](https://img.shields.io/badge/POST-49cc90?style=flat-square) | `/api/proyectos/{id}/validaciones` `{"nombre","tipo","config"}` | 201 · 404 · 422 tipo desconocido, falta un campo o patrón no válido |
+| ![PUT](https://img.shields.io/badge/PUT-fca130?style=flat-square) | `/api/validaciones/{id}` `{"nombre","tipo","config"}` | 200 (borra su resultado) · 404 · 422 |
+| ![DELETE](https://img.shields.io/badge/DELETE-f93e3e?style=flat-square) | `/api/validaciones/{id}` | 204 · 404 |
+| ![POST](https://img.shields.io/badge/POST-49cc90?style=flat-square) | `/api/validaciones/{id}/ejecutar` | 200 la validación con su resultado nuevo (si Ollama falla, el resultado es «error» con el motivo) · 404 |
+| ![POST](https://img.shields.io/badge/POST-49cc90?style=flat-square) | `/api/proyectos/{id}/validaciones/desde-plantilla` `{"plantilla_id"}` | 201 todas las validaciones del proyecto, con las copiadas al final · 404 · 422 |
+
+**Plantillas de validaciones** (solo administrador):
+
+| Método | Ruta | Respuesta |
+|---|---|---|
+| ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/plantillas` | 200 por nombre, con `num_validaciones` |
+| ![POST](https://img.shields.io/badge/POST-49cc90?style=flat-square) | `/api/plantillas` `{"nombre","descripcion"}` | 201 · 409 nombre repetido · 422 |
+| ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/plantillas/{id}` | 200 con sus `validaciones` en orden · 404 |
+| ![PUT](https://img.shields.io/badge/PUT-fca130?style=flat-square) | `/api/plantillas/{id}` `{"nombre","descripcion"}` | 200 · 404 · 409 · 422 |
+| ![DELETE](https://img.shields.io/badge/DELETE-f93e3e?style=flat-square) | `/api/plantillas/{id}` | 204 (lo ya copiado a proyectos se queda) · 404 |
+| ![POST](https://img.shields.io/badge/POST-49cc90?style=flat-square) | `/api/plantillas/{id}/validaciones` `{"nombre","tipo","config"}` | 201 · 404 · 422 (mismo catálogo que los proyectos) |
+| ![PUT](https://img.shields.io/badge/PUT-fca130?style=flat-square) / ![DELETE](https://img.shields.io/badge/DELETE-f93e3e?style=flat-square) | `/api/plantillas/{id}/validaciones/{vid}` | 200 / 204 · 404 |
+
+`POST /api/proyectos` admite además `plantilla_id` (opcional): el proyecto nace con una copia de
+sus validaciones (422 «La plantilla no existe» sin crear el proyecto).
 
 > [!WARNING]
 > Si la base de datos no está disponible, la API responde **503** «Base de datos no disponible».
@@ -353,6 +397,21 @@ Por qué así:
   guarda en `fragmentos` (`halfvec(1024)`). Los fallos se reintentan 3 veces y quedan en «error»
   con el motivo, visible en la ficha. El buscador combina dos rankings (por significado y por
   palabras) con RRF. Detalle en [`indexador/README.md`](indexador/README.md).
+- **Validaciones de contenido**: cada una es de un tipo del catálogo (`api/app/validadores/`), que
+  dice qué campos pide (se guardan en `validaciones.config`, JSON) y cómo se ejecuta sobre los
+  trozos ya indexados del proyecto:
+  - **Patrón de texto** y **Mínimo de apariciones**: Postgres busca la expresión regular sin
+    distinguir mayúsculas ni acentos (`unaccent`). El ✅/❌ lo decide el patrón; si se cumple, la IA
+    escribe un resumen corto (si la IA falla, el ✅ se queda, sin resumen).
+  - **Pregunta a la IA**: se buscan los 5 trozos más parecidos (la búsqueda del buscador) y Gemma
+    responde en JSON si se cumple, **citando los trozos**. Para que no apruebe sin pruebas: si ningún
+    trozo pasa `VALIDACION_UMBRAL`, ❌ sin preguntarle; «sí» sin citar un trozo real, ❌.
+  - El último resultado va en `validacion_resultados` y los trozos que lo prueban en
+    `validacion_pruebas`. Las **plantillas** (`plantillas`, `plantilla_validaciones`) se **copian** a
+    los proyectos: cambiarlas después no toca lo copiado.
+  - **Añadir un tipo nuevo**: un fichero en `api/app/validadores/` con su `codigo`, `nombre`,
+    `descripcion`, `campos` y `ejecutar`, y añadirlo a `TIPOS` en `__init__.py`. La bbdd y la
+    pantalla no cambian: el formulario se monta con los campos que da `GET /api/tipos-validacion`.
 
 - **Creación del modelo de datos**: los scripts de `db/init/` se ejecutan automáticamente
   la primera vez que arranca el contenedor (con el volumen vacío). Además son idempotentes
@@ -391,8 +450,12 @@ api/                      Backend FastAPI
   app/routers/captcha.py  Entrega retos del captcha
   app/routers/roles.py    Gestión de roles (solo administrador)
   app/routers/usuarios.py Gestión de usuarios y de sus roles (solo administrador)
-  app/routers/proyectos.py  Gestión de proyectos y documentos (solo administrador)
-  app/routers/busqueda.py Buscador del asistente: búsqueda híbrida (solo administrador)
+  app/routers/proyectos.py  Proyectos y documentos (ver: todos; cambiar: administrador)
+  app/routers/busqueda.py Buscador del asistente: búsqueda híbrida y resumen con IA
+  app/routers/validaciones.py  Validaciones de un proyecto y catálogo de tipos
+  app/routers/plantillas.py    Plantillas de validaciones y copiarlas a un proyecto
+  app/validadores/        Catálogo de tipos de validación (patrón, mínimo, pregunta a la IA)
+  app/llm.py              Llamada al modelo de lenguaje pidiendo JSON con un esquema fijo
   app/embeddings.py       Vector de la pregunta con bge-m3 en Ollama
   app/documentos.py       Tipos de archivo permitidos y nombres de los documentos
   app/spa.py              Sirve el frontend compilado
@@ -401,11 +464,13 @@ api/                      Backend FastAPI
   tests/
 frontend/                 Frontend React + Vite + TypeScript
   src/api/client.ts       Único punto de llamada a la API
-  src/pages/              Login, ResetPassword, Home, Roles, Usuarios y UsuarioDetalle
+  src/pages/              Login, ResetPassword, Roles, Usuarios y UsuarioDetalle
                           Proyectos y ProyectoDetalle (gestión de proyectos y documentos)
                           Buscador (buscador de prueba del asistente)
-  src/components/         Captcha, Logo y Layout (menú de las pantallas con sesión)
+                          Plantillas y PlantillaDetalle (plantillas de validaciones)
+  src/components/         Captcha, Logo y Layout (menú y desplegable de la cuenta)
                           ConfirmDialog (aviso antes de borrar) y DropZone (arrastrar archivos)
+                          Validaciones y FormularioValidacion (validaciones de un proyecto)
   src/App.tsx             Rutas y control de sesión
 docker/web.Dockerfile     Imagen del contenedor web
 indexador/                Contenedor que indexa los documentos para el asistente (ver su README)
@@ -575,10 +640,18 @@ sesiones antiguas dejan de valer.
 </details>
 
 <details>
-<summary><b>No veo «Usuarios» ni «Roles» en el menú</b></summary>
+<summary><b>No veo «Usuarios», «Roles» ni «Plantillas» en el desplegable de la cuenta</b></summary>
 
-Solo aparece al administrador (`usuarios.es_admin = true`). Si acabas de cambiarlo en la bbdd,
+Solo aparecen al administrador (`usuarios.es_admin = true`). Si acabas de cambiarlo en la bbdd,
 recarga la página.
+
+</details>
+
+<details>
+<summary><b>Tras actualizar, la pantalla se ve rara o falta algo (p. ej. el desplegable de las pruebas)</b></summary>
+
+El navegador sigue con la versión anterior del frontend. Recarga sin caché: `Cmd + Shift + R`
+(Mac) o `Ctrl + Shift + R` (Windows/Linux).
 
 </details>
 
@@ -586,6 +659,6 @@ recarga la página.
 
 | Persona | Parte |
 |---|---|
-| Sergio Martínez | Contenedor web (API y frontend) |
-| Mario Costello | Contenedor de base de datos, docker-compose, gestión de roles y de usuarios |
+| Sergio Martínez | Contenedor web (API y frontend), gestión de proyectos y documentos, indexado (cola, Docling y LibreOffice), resumen con IA del buscador, tests con Selenium |
+| Mario Costello | Contenedor de base de datos, docker-compose, gestión de roles y de usuarios, indexado (Visio, embeddings, procesado y búsqueda), validaciones de contenido y plantillas, navegación |
 | Rubén Rodriguez | Tutor |

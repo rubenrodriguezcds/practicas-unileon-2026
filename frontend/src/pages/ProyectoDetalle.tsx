@@ -10,6 +10,8 @@
  * desde el listado de Proyectos.tsx.
  *
  * Notas:
+ *  - Un usuario que no es administrador ve los datos, los documentos («Ver», «Descargar») y las
+ *    validaciones, pero no «Editar», la zona de subir ni «Borrar» (la API también lo impide con 403).
  *  - Cada archivo se sube en su propia petición y en serie (no todos a la vez, para no mandar
  *    50 MB × N de golpe). Cada uno muestra su estado: subiendo, subido o el mensaje de la API
  *    («Tipo de archivo no permitido», «Ya existe…»). Si uno falla, los demás siguen.
@@ -54,9 +56,9 @@ function tamanoLegible(bytes: number) {
 /** Texto de la columna «Asistente»; el motivo del error se ve entero al pasar el ratón. */
 function EstadoAsistente({ indexado }: { indexado: Indexado }) {
   switch (indexado.estado) {
-    case 'pendiente': return <span>Pendiente</span>
-    case 'procesando': return <span>Indexando…</span>
-    case 'hecho': return <span>Listo ({indexado.fragmentos} trozos)</span>
+    case 'pendiente': return <span className="etiqueta">Pendiente</span>
+    case 'procesando': return <span className="etiqueta procesando">Indexando…</span>
+    case 'hecho': return <span className="etiqueta hecho">Listo ({indexado.fragmentos} trozos)</span>
     case 'error': return <span className="error" title={indexado.error ?? ''}>Error: {indexado.error}</span>
   }
 }
@@ -66,7 +68,8 @@ type Subida = { nombre: string; estado: 'subiendo' | 'subido' | 'error'; mensaje
 const TEXTO_ESTADO = { subiendo: 'Subiendo…', subido: 'Subido' }
 
 /** Detalle de un proyecto con sus documentos y la zona de subida. */
-export default function ProyectoDetallePage() {
+/** @param props.admin si el usuario es administrador: solo él edita, sube y borra. */
+export default function ProyectoDetallePage({ admin = true }: { admin?: boolean }) {
   const id = Number(useParams().id)
   const [proyecto, setProyecto] = useState<ProyectoDetalle | null>(null)
   const [error, setError] = useState('')
@@ -189,19 +192,21 @@ export default function ProyectoDetallePage() {
                 <dt>Tipo</dt><dd>{proyecto.tipo ?? '—'}</dd>
                 <dt>Descripción</dt><dd>{proyecto.descripcion ?? '—'}</dd>
               </dl>
-              <button
-                id="proyecto-editar"
-                type="button"
-                className="secundario suelto"
-                onClick={() => setEditando({ nombre: proyecto.nombre, tipo: proyecto.tipo ?? '', descripcion: proyecto.descripcion ?? '' })}
-              >
-                Editar
-              </button>
+              {admin && (
+                <button
+                  id="proyecto-editar"
+                  type="button"
+                  className="secundario suelto"
+                  onClick={() => setEditando({ nombre: proyecto.nombre, tipo: proyecto.tipo ?? '', descripcion: proyecto.descripcion ?? '' })}
+                >
+                  Editar
+                </button>
+              )}
             </>
           )}
 
           <h2>Documentos</h2>
-          <DropZone onFiles={subir} disabled={subiendo} />
+          {admin && <DropZone onFiles={subir} disabled={subiendo} />}
 
           {subidas.length > 0 && (
             <ul id="subidas" className="subidas" aria-label="Subidas">
@@ -219,7 +224,7 @@ export default function ProyectoDetallePage() {
           {proyecto.documentos.length === 0 ? (
             <p className="hint">Este proyecto todavía no tiene documentos.</p>
           ) : (
-            <table>
+            <table className="tarjetas">
               <thead>
                 <tr><th>Nombre</th><th>Tamaño</th><th>Asistente</th><th><span className="oculto">Acciones</span></th></tr>
               </thead>
@@ -227,12 +232,12 @@ export default function ProyectoDetallePage() {
                 {proyecto.documentos.map((d) => (
                   <tr key={d.id} id={`documento-${d.id}`}>
                     <td>{d.nombre}</td>
-                    <td>{tamanoLegible(d.tamano)}</td>
-                    <td><EstadoAsistente indexado={d.indexado} /></td>
+                    <td className="compacto">{tamanoLegible(d.tamano)}</td>
+                    <td className="compacto"><EstadoAsistente indexado={d.indexado} /></td>
                     <td className="acciones">
                       {d.visible && <a id={`documento-ver-${d.id}`} href={documentUrl(d.id, true)} target="_blank" rel="noopener noreferrer">Ver</a>}
                       <a id={`documento-descargar-${d.id}`} href={documentUrl(d.id, false)}>Descargar</a>
-                      <button id={`documento-borrar-${d.id}`} className="peligro" onClick={() => setBorrando(d)}>Borrar</button>
+                      {admin && <button id={`documento-borrar-${d.id}`} className="peligro" onClick={() => setBorrando(d)}>Borrar</button>}
                     </td>
                   </tr>
                 ))}
@@ -240,7 +245,7 @@ export default function ProyectoDetallePage() {
             </table>
           )}
 
-          <Validaciones proyectoId={id} />
+          <Validaciones proyectoId={id} admin={admin} />
         </>
       )}
 

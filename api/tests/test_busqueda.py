@@ -63,10 +63,10 @@ def test_sin_sesion_401(fake, monkeypatch, llamadas):
     assert cliente(fake, monkeypatch).get("/api/busqueda", params={"q": "migración"}).status_code == 401
 
 
-def test_usuario_normal_403(fake, monkeypatch, llamadas):
+def test_usuario_normal_tambien_busca(fake, monkeypatch, llamadas):
+    # Reunión del 04-12: cualquier usuario con sesión puede buscar.
     c = cliente(fake, monkeypatch, "pepe", "clave")
-    assert c.get("/api/busqueda", params={"q": "migración"}).status_code == 403
-    assert llamadas == []  # no se gasta Ollama en quien no puede buscar
+    assert c.get("/api/busqueda", params={"q": "migración"}).status_code == 200
 
 
 @pytest.mark.parametrize("params", [{}, {"q": ""}, {"q": "   "}, {"q": "x" * 501}, {"q": "a", "proyecto_id": "dos"}])
@@ -131,11 +131,10 @@ def resumenes(monkeypatch):
     return hechas
 
 
-def test_resumen_sin_sesion_401_y_usuario_normal_403(fake, monkeypatch, llamadas, resumenes):
+def test_resumen_sin_sesion_401_y_usuario_normal_si(fake, monkeypatch, llamadas, resumenes):
     assert cliente(fake, monkeypatch).get("/api/busqueda/resumen", params={"q": "x"}).status_code == 401
     c = cliente(fake, monkeypatch, "pepe", "clave")
-    assert c.get("/api/busqueda/resumen", params={"q": "x"}).status_code == 403
-    assert resumenes == []
+    assert c.get("/api/busqueda/resumen", params={"q": "x"}).status_code == 200
 
 
 @pytest.mark.parametrize("params", [{}, {"q": "  "}, {"q": "x" * 501}])

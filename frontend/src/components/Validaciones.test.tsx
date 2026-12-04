@@ -1,7 +1,7 @@
 /**
  * Tests de la sección «Validación» de la ficha del proyecto.
  *
- * Para qué: comprobar lo que ve el director de proyectos: cada validación con su ✅/❌/⚠️, la
+ * Para qué: comprobar lo que ve el director de proyectos: cada validación con su icono de estado, la
  * explicación y, al desplegar, todos los documentos donde aparece y el resumen de la IA; el resumen «N de M cumplen», añadir (con el error
  * de la API si el patrón no vale), editar, borrar con confirmación, validar una y «Validar todo»
  * de una en una con su progreso, siguiendo aunque una falle (p. ej. las de IA, aún no disponibles).
@@ -14,13 +14,17 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  ApiError, createValidation, deleteValidation, listValidations, runValidation, updateValidation, type Validacion,
+  ApiError, copyTemplate, createValidation, deleteValidation, listTemplates, listValidations, listValidationTypes,
+  runValidation, updateValidation, type Plantilla, type TipoValidacion, type Validacion,
 } from '../api/client'
 import Validaciones from './Validaciones'
 
 vi.mock('../api/client', async (orig) => ({
   ...(await orig<typeof import('../api/client')>()),
   listValidations: vi.fn(),
+  listValidationTypes: vi.fn(),
+  listTemplates: vi.fn(),
+  copyTemplate: vi.fn(),
   createValidation: vi.fn(),
   updateValidation: vi.fn(),
   deleteValidation: vi.fn(),
@@ -33,24 +37,37 @@ beforeAll(() => {
 })
 
 const VLAN: Validacion = {
-  id: 1, proyecto_id: 7, nombre: 'Aparecen las VLAN', tipo: 'patron', criterio: '\\mVLAN\\s*\\d+', orden: 1,
+  id: 1, proyecto_id: 7, nombre: 'Aparecen las VLAN', tipo: 'patron', config: { patron: '\\mVLAN\\s*\\d+' }, orden: 1,
   resultado: {
     estado: 'ok', explicacion: 'Aparece en 2 trozos de 1 documento', resumen: null, ejecutada: '2026-11-27T12:00:00+00:00',
     pruebas: [{ documento_id: 3, documento: 'diseño_red.pdf', paginas: [3], texto: 'VLAN 10: gestión' }],
   },
 }
 const RUTAS: Validacion = {
-  id: 2, proyecto_id: 7, nombre: 'Tabla de rutas', tipo: 'patron', criterio: 'tabla de rutas', orden: 2,
+  id: 2, proyecto_id: 7, nombre: 'Tabla de rutas', tipo: 'patron', config: { patron: 'tabla de rutas' }, orden: 2,
   resultado: {
     estado: 'falla', explicacion: 'No aparece en ningún documento del proyecto', resumen: null,
     ejecutada: '2026-11-27T12:00:00+00:00', pruebas: [],
   },
 }
-const IA: Validacion = { id: 3, proyecto_id: 7, nombre: 'Direccionamiento', tipo: 'ia', criterio: '¿Está el plan de IPs?', orden: 3, resultado: null }
+const IA: Validacion = { id: 3, proyecto_id: 7, nombre: 'Direccionamiento', tipo: 'ia', config: { pregunta: '¿Está el plan de IPs?' }, orden: 3, resultado: null }
+
+/** Catálogo como el de la API: los tipos y sus campos. */
+const TIPOS: TipoValidacion[] = [
+  { codigo: 'patron', nombre: 'Patrón de texto', descripcion: 'Tiene que aparecer un texto.',
+    campos: [{ nombre: 'patron', etiqueta: 'Patrón', tipo: 'texto', ayuda: 'Expresión regular', ejemplo: '\\mVLAN\\s*\\d+', max_longitud: 1000, minimo: null }] },
+  { codigo: 'minimo', nombre: 'Mínimo de apariciones', descripcion: 'Al menos N veces.',
+    campos: [{ nombre: 'patron', etiqueta: 'Patrón', tipo: 'texto', ayuda: '', ejemplo: '', max_longitud: 1000, minimo: null },
+             { nombre: 'minimo', etiqueta: 'Mínimo de veces', tipo: 'entero', ayuda: '', ejemplo: '3', max_longitud: 1000, minimo: 1 }] },
+  { codigo: 'ia', nombre: 'Pregunta a la IA', descripcion: 'La IA decide.',
+    campos: [{ nombre: 'pregunta', etiqueta: 'Pregunta', tipo: 'texto', ayuda: '', ejemplo: '¿Está?', max_longitud: 1000, minimo: null }] },
+]
 
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(listValidations).mockResolvedValue([VLAN, RUTAS])
+  vi.mocked(listValidationTypes).mockResolvedValue(TIPOS)
+  vi.mocked(listTemplates).mockResolvedValue([])
 })
 
 const fila = async (nombre: string) => (await screen.findByText(nombre)).closest('tr') as HTMLElement
@@ -60,7 +77,7 @@ describe('Validaciones', () => {
     render(<Validaciones proyectoId={7} />)
     const vlan = within(await fila('Aparecen las VLAN'))
     expect(vlan.getByLabelText('Cumple')).toBeInTheDocument()
-    expect(vlan.getByText('Patrón')).toBeInTheDocument()
+    expect(vlan.getByText('Patrón de texto')).toBeInTheDocument()
     expect(vlan.getByText('\\mVLAN\\s*\\d+')).toBeInTheDocument()
     expect(vlan.getByText('Aparece en 2 trozos de 1 documento')).toBeInTheDocument()
     expect(vlan.getByText('diseño_red.pdf · pág. 3')).toBeInTheDocument()
@@ -94,7 +111,7 @@ describe('Validaciones', () => {
     await userEvent.type(within(form).getByLabelText('Nombre'), 'Tabla de rutas')
     await userEvent.type(within(form).getByLabelText('Patrón'), 'tabla de rutas')
     await userEvent.click(within(form).getByRole('button', { name: 'Añadir' }))
-    expect(createValidation).toHaveBeenCalledWith(7, { nombre: 'Tabla de rutas', tipo: 'patron', criterio: 'tabla de rutas' })
+    expect(createValidation).toHaveBeenCalledWith(7, { nombre: 'Tabla de rutas', tipo: 'patron', config: { patron: 'tabla de rutas' } })
     expect(await fila('Tabla de rutas')).toBeInTheDocument()
     expect(within(form).getByLabelText('Nombre')).toHaveValue('')
   })
@@ -107,7 +124,7 @@ describe('Validaciones', () => {
     await userEvent.type(within(form).getByLabelText('Nombre'), 'Direccionamiento')
     await userEvent.type(within(form).getByLabelText('Pregunta'), '¿Está el plan de IPs?')
     await userEvent.click(within(form).getByRole('button', { name: 'Añadir' }))
-    expect(createValidation).toHaveBeenCalledWith(7, { nombre: 'Direccionamiento', tipo: 'ia', criterio: '¿Está el plan de IPs?' })
+    expect(createValidation).toHaveBeenCalledWith(7, { nombre: 'Direccionamiento', tipo: 'ia', config: { pregunta: '¿Está el plan de IPs?' } })
   })
 
   it('muestra el error de la API si el patrón no vale', async () => {
@@ -150,7 +167,7 @@ describe('Validaciones', () => {
   })
 
   it('edita una validación', async () => {
-    vi.mocked(updateValidation).mockResolvedValue({ ...RUTAS, criterio: '\\mrutas?\\M', resultado: null })
+    vi.mocked(updateValidation).mockResolvedValue({ ...RUTAS, config: { patron: '\\mrutas?\\M' }, resultado: null })
     render(<Validaciones proyectoId={7} />)
     await userEvent.click(within(await fila('Tabla de rutas')).getByRole('button', { name: 'Editar' }))
     const form = screen.getByRole('form', { name: 'Editar validación' })
@@ -158,7 +175,7 @@ describe('Validaciones', () => {
     await userEvent.clear(within(form).getByLabelText('Patrón'))
     await userEvent.type(within(form).getByLabelText('Patrón'), '\\mrutas?\\M')
     await userEvent.click(within(form).getByRole('button', { name: 'Guardar' }))
-    expect(updateValidation).toHaveBeenCalledWith(2, { nombre: 'Tabla de rutas', tipo: 'patron', criterio: '\\mrutas?\\M' })
+    expect(updateValidation).toHaveBeenCalledWith(2, { nombre: 'Tabla de rutas', tipo: 'patron', config: { patron: '\\mrutas?\\M' } })
     expect(within(await fila('Tabla de rutas')).getByLabelText('Sin validar')).toBeInTheDocument()
     expect(screen.getByRole('form', { name: 'Nueva validación' })).toBeInTheDocument()
   })
@@ -199,5 +216,75 @@ describe('Validaciones', () => {
     vi.mocked(listValidations).mockResolvedValue([{ ...VLAN, resultado: dos }])
     render(<Validaciones proyectoId={7} />)
     expect(within(await fila('Aparecen las VLAN')).getByText('diseño_red.pdf · 2 trozos')).toBeInTheDocument()
+  })
+
+  it('el formulario pinta los campos del tipo elegido, con su id, y manda los números como números', async () => {
+    vi.mocked(createValidation).mockResolvedValue({ ...VLAN, id: 9, nombre: 'Al menos 3 VLAN', tipo: 'minimo',
+      config: { patron: 'VLAN', minimo: 3 }, resultado: null })
+    render(<Validaciones proyectoId={7} />)
+    const form = await screen.findByRole('form', { name: 'Nueva validación' })
+    await userEvent.selectOptions(within(form).getByLabelText('Tipo'), 'Mínimo de apariciones')
+    expect(screen.getByText('Al menos N veces.')).toBeInTheDocument()  // la descripción del tipo, bajo el formulario
+    await userEvent.type(within(form).getByLabelText('Nombre'), 'Al menos 3 VLAN')
+    await userEvent.type(within(form).getByLabelText('Patrón'), 'VLAN')
+    const minimo = within(form).getByLabelText('Mínimo de veces')
+    expect(minimo).toHaveAttribute('id', 'validacion-minimo')
+    expect(minimo).toHaveAttribute('type', 'number')
+    await userEvent.type(minimo, '3')
+    await userEvent.click(within(form).getByRole('button', { name: 'Añadir' }))
+    expect(createValidation).toHaveBeenCalledWith(7, { nombre: 'Al menos 3 VLAN', tipo: 'minimo', config: { patron: 'VLAN', minimo: 3 } })
+    expect(within(await fila('Al menos 3 VLAN')).getByText('Mínimo de apariciones')).toBeInTheDocument()
+  })
+
+  it('cambiar de tipo vacía los campos y no deja añadir hasta rellenarlos', async () => {
+    render(<Validaciones proyectoId={7} />)
+    const form = await screen.findByRole('form', { name: 'Nueva validación' })
+    await userEvent.type(within(form).getByLabelText('Nombre'), 'x')
+    await userEvent.type(within(form).getByLabelText('Patrón'), 'VLAN')
+    await userEvent.selectOptions(within(form).getByLabelText('Tipo'), 'Mínimo de apariciones')
+    expect(within(form).getByLabelText('Patrón')).toHaveValue('')
+    expect(within(form).getByRole('button', { name: 'Añadir' })).toBeDisabled()
+  })
+
+  it('una validación de un tipo que ya no está en el catálogo se ve con su código', async () => {
+    vi.mocked(listValidations).mockResolvedValue([{ ...VLAN, tipo: 'retirado', config: { algo: 'x' } }])
+    render(<Validaciones proyectoId={7} />)
+    const f = within(await fila('Aparecen las VLAN'))
+    expect(f.getByText('retirado')).toBeInTheDocument()
+    expect(f.getByText('x')).toBeInTheDocument()
+  })
+
+  it('copia las validaciones de una plantilla al proyecto y lo dice', async () => {
+    const red: Plantilla = { id: 4, nombre: 'Proyecto de red', descripcion: null, num_validaciones: 2 }
+    vi.mocked(listTemplates).mockResolvedValue([red])
+    vi.mocked(copyTemplate).mockResolvedValue([VLAN, RUTAS, { ...IA, id: 5 }])
+    vi.mocked(listValidations).mockResolvedValue([VLAN])
+    render(<Validaciones proyectoId={7} />)
+    const copiar = await screen.findByRole('button', { name: 'Copiar' })
+    expect(copiar).toBeDisabled()
+    await userEvent.selectOptions(screen.getByLabelText('Copiar de una plantilla'), 'Proyecto de red (2)')
+    await userEvent.click(copiar)
+    expect(copyTemplate).toHaveBeenCalledWith(7, 4)
+    expect(await screen.findByRole('status')).toHaveTextContent('Se han copiado 2 validaciones de «Proyecto de red».')
+    expect(await fila('Direccionamiento')).toBeInTheDocument()
+  })
+
+  it('sin plantillas no ofrece copiar', async () => {
+    render(<Validaciones proyectoId={7} />)
+    await fila('Aparecen las VLAN')
+    expect(screen.queryByLabelText('Copiar de una plantilla')).not.toBeInTheDocument()
+  })
+
+  it('un usuario normal ve las validaciones y puede validar, pero no añadir, editar, borrar ni copiar', async () => {
+    vi.mocked(listTemplates).mockResolvedValue([{ id: 4, nombre: 'Red', descripcion: null, num_validaciones: 1 }])
+    render(<Validaciones proyectoId={7} admin={false} />)
+    const f = within(await fila('Aparecen las VLAN'))
+    expect(f.getByRole('button', { name: 'Validar' })).toBeInTheDocument()
+    expect(f.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(f.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Validar todo' })).toBeEnabled()
+    expect(screen.queryByRole('form', { name: 'Nueva validación' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Copiar de una plantilla')).not.toBeInTheDocument()
+    expect(listTemplates).not.toHaveBeenCalled()
   })
 })

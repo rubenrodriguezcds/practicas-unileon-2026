@@ -258,8 +258,9 @@ export async function listProjects(): Promise<Proyecto[]> {
 /**
  * Crea un proyecto (POST /api/proyectos). Los textos van tal cual: la API recorta y guarda los vacíos como null.
  * @throws {ApiError} 409 si ya hay un proyecto con ese nombre; la pantalla muestra el mensaje.
+ * Con `plantilla_id`, el proyecto nace con una copia de las validaciones de esa plantilla.
  */
-export async function createProject(p: { nombre: string; tipo: string; descripcion: string }): Promise<Proyecto> {
+export async function createProject(p: { nombre: string; tipo: string; descripcion: string; plantilla_id?: number }): Promise<Proyecto> {
   const res = await request('/api/proyectos', { method: 'POST', body: JSON.stringify(p) })
   return res.json()
 }
@@ -374,18 +375,40 @@ export type ResultadoValidacion = {
   pruebas: PruebaValidacion[]
 }
 
-/** Una validación: un patrón de texto o una pregunta a la IA, con su último resultado (null = sin validar). */
+/**
+ * Una validación con su último resultado (null = sin validar). `tipo` es el código de un tipo del
+ * catálogo (listValidationTypes) y `config` los valores de sus campos, p. ej. { patron: 'VLAN' }.
+ */
 export type Validacion = {
   id: number
   proyecto_id: number
   nombre: string
-  tipo: 'patron' | 'ia'
-  criterio: string
+  tipo: string
+  config: Record<string, string | number>
   orden: number
   resultado: ResultadoValidacion | null
 }
 
-export type ValidacionIn = { nombre: string; tipo: 'patron' | 'ia'; criterio: string }
+export type ValidacionIn = { nombre: string; tipo: string; config: Record<string, string | number> }
+
+/** Un dato que pide un tipo de validación (la pantalla monta un campo de formulario por cada uno). */
+export type CampoValidacion = {
+  nombre: string
+  etiqueta: string
+  tipo: 'texto' | 'entero'
+  ayuda: string
+  ejemplo: string
+  max_longitud: number
+  minimo: number | null
+}
+
+/** Un tipo de validación del catálogo de la API (patrón, mínimo de apariciones, pregunta a la IA…). */
+export type TipoValidacion = { codigo: string; nombre: string; descripcion: string; campos: CampoValidacion[] }
+
+/** Tipos de validación disponibles y sus campos (GET /api/tipos-validacion). */
+export async function listValidationTypes(): Promise<TipoValidacion[]> {
+  return (await request('/api/tipos-validacion')).json()
+}
 
 /** Validaciones de un proyecto, en orden (GET /api/proyectos/{id}/validaciones). */
 export async function listValidations(proyectoId: number): Promise<Validacion[]> {
@@ -416,4 +439,61 @@ export async function deleteValidation(id: number): Promise<void> {
  */
 export async function runValidation(id: number): Promise<Validacion> {
   return (await request(`/api/validaciones/${id}/ejecutar`, { method: 'POST' })).json()
+}
+
+// --- Plantillas de validaciones ---
+
+/** Una plantilla de validaciones (p. ej. «Proyecto de red»), con cuántas validaciones tiene. */
+export type Plantilla = { id: number; nombre: string; descripcion: string | null; num_validaciones: number }
+
+/** Una validación de una plantilla: como las de los proyectos, pero sin resultado (no se ejecuta). */
+export type ValidacionPlantilla = { id: number; plantilla_id: number; nombre: string; tipo: string; config: Record<string, string | number>; orden: number }
+
+export type PlantillaDetalle = Plantilla & { validaciones: ValidacionPlantilla[] }
+
+/** Todas las plantillas, por nombre (GET /api/plantillas). */
+export async function listTemplates(): Promise<Plantilla[]> {
+  return (await request('/api/plantillas')).json()
+}
+
+/** Crea una plantilla vacía (POST /api/plantillas). @throws {ApiError} 409 si el nombre ya existe. */
+export async function createTemplate(p: { nombre: string; descripcion: string }): Promise<Plantilla> {
+  return (await request('/api/plantillas', { method: 'POST', body: JSON.stringify(p) })).json()
+}
+
+/** Plantilla con sus validaciones (GET /api/plantillas/{id}). */
+export async function getTemplate(id: number): Promise<PlantillaDetalle> {
+  return (await request(`/api/plantillas/${id}`)).json()
+}
+
+/** Cambia nombre y descripción (PUT /api/plantillas/{id}). @throws {ApiError} 409 si el nombre ya existe. */
+export async function updateTemplate(id: number, p: { nombre: string; descripcion: string }): Promise<Plantilla> {
+  return (await request(`/api/plantillas/${id}`, { method: 'PUT', body: JSON.stringify(p) })).json()
+}
+
+/** Borra la plantilla (las validaciones ya copiadas a proyectos se quedan). */
+export async function deleteTemplate(id: number): Promise<void> {
+  await request(`/api/plantillas/${id}`, { method: 'DELETE' })
+}
+
+/** Añade una validación a la plantilla. @throws {ApiError} 422 si la configuración no vale. */
+export async function addTemplateValidation(id: number, v: ValidacionIn): Promise<ValidacionPlantilla> {
+  return (await request(`/api/plantillas/${id}/validaciones`, { method: 'POST', body: JSON.stringify(v) })).json()
+}
+
+export async function updateTemplateValidation(id: number, vid: number, v: ValidacionIn): Promise<ValidacionPlantilla> {
+  return (await request(`/api/plantillas/${id}/validaciones/${vid}`, { method: 'PUT', body: JSON.stringify(v) })).json()
+}
+
+export async function deleteTemplateValidation(id: number, vid: number): Promise<void> {
+  await request(`/api/plantillas/${id}/validaciones/${vid}`, { method: 'DELETE' })
+}
+
+/**
+ * Copia las validaciones de una plantilla al final de las del proyecto y devuelve todas
+ * (POST /api/proyectos/{id}/validaciones/desde-plantilla). Son copias: no cambian si cambia la plantilla.
+ */
+export async function copyTemplate(proyectoId: number, plantillaId: number): Promise<Validacion[]> {
+  return (await request(`/api/proyectos/${proyectoId}/validaciones/desde-plantilla`,
+    { method: 'POST', body: JSON.stringify({ plantilla_id: plantillaId }) })).json()
 }

@@ -18,6 +18,7 @@
  * no es admin; es solo comodidad: la API responde 403 de todos modos.
  * Issue #7: /proyectos → Proyectos y /proyectos/:id → ProyectoDetalle.
  * Asistente IA: /buscador → Buscador (buscador de prueba).
+ * Validaciones: /plantillas → Plantillas y /plantillas/:id → PlantillaDetalle, solo para admin.
  * La pantalla de inicio (/) es Proyectos para todos; /usuarios y /roles siguen siendo solo para admin.
  */
 
@@ -26,6 +27,8 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { me, type User } from './api/client'
 import Layout from './components/Layout'
 import Buscador from './pages/Buscador'
+import PlantillaDetalle from './pages/PlantillaDetalle'
+import Plantillas from './pages/Plantillas'
 import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
 import Roles from './pages/Roles'
@@ -72,9 +75,11 @@ export default function App() {
         <Route path="/roles" element={user?.es_admin ? <Roles /> : <Navigate to="/proyectos" replace />} />
         <Route path="/usuarios" element={user?.es_admin ? <Usuarios yo={user.username} /> : <Navigate to="/proyectos" replace />} />
         <Route path="/usuarios/:id" element={user?.es_admin ? <UsuarioDetalle yo={user.username} onCambio={refrescar} /> : <Navigate to="/proyectos" replace />} />
-        <Route path="/proyectos" element={<Proyectos />} />
-        <Route path="/proyectos/:id" element={<ProyectoDetalle />} />
+        <Route path="/proyectos" element={<Proyectos admin={!!user?.es_admin} />} />
+        <Route path="/proyectos/:id" element={<ProyectoDetalle admin={!!user?.es_admin} />} />
         <Route path="/buscador" element={<Buscador />} />
+        <Route path="/plantillas" element={user?.es_admin ? <Plantillas /> : <Navigate to="/proyectos" replace />} />
+        <Route path="/plantillas/:id" element={user?.es_admin ? <PlantillaDetalle /> : <Navigate to="/proyectos" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

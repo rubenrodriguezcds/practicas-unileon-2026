@@ -91,10 +91,12 @@ def test_buscador_sin_respuesta_pliega_los_resultados(driver, proyecto_indexado)
     assert plegado.get_attribute("open") is None  # cerrado: hay que abrirlo para ver los resultados
 
 
-def crear_validacion(driver, nombre: str, tipo: str, criterio: str) -> int:
+def crear_validacion(driver, nombre: str, tipo: str, campos: dict[str, str]) -> int:
+    """Rellena el formulario: cada tipo tiene sus campos (id «validacion-<campo>», del catálogo de la API)."""
     escribir(driver, "validacion-nombre", nombre)
     Select(esperar(driver, "validacion-tipo")).select_by_value(tipo)
-    escribir(driver, "validacion-criterio", criterio)
+    for campo, valor in campos.items():
+        escribir(driver, f"validacion-{campo}", valor)
     pulsar(driver, "validacion-guardar")
     return numero(fila_con(driver, nombre).get_attribute("id"))
 
@@ -110,9 +112,9 @@ def estado_de(driver, vid: int, segundos: float) -> str:
 def test_validaciones_de_patron_y_de_ia(driver, proyecto_indexado):
     entrar(driver)
     driver.get(f"{URL}/proyectos/{proyecto_indexado['id']}")
-    patron = crear_validacion(driver, "Aparece el plan por fases", "patron", r"tres\s+fases")
-    falta = crear_validacion(driver, "Aparece una VLAN", "patron", r"\mVLAN\s*\d+")
-    ia = crear_validacion(driver, "Se indica el coste", "ia", "¿Se indica cuánto cuesta la migración?")
+    patron = crear_validacion(driver, "Aparece el plan por fases", "patron", {"patron": r"tres\s+fases"})
+    falta = crear_validacion(driver, "Aparece una VLAN", "patron", {"patron": r"\mVLAN\s*\d+"})
+    ia = crear_validacion(driver, "Se indica el coste", "ia", {"pregunta": "¿Se indica cuánto cuesta la migración?"})
 
     pulsar(driver, f"validacion-validar-{patron}")
     assert estado_de(driver, patron, 30) == "Cumple"
