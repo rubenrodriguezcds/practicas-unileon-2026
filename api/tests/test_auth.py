@@ -177,6 +177,20 @@ def test_login_con_captcha_desactivado(fake, monkeypatch):
     assert login(TestClient(app), altcha=None).status_code == 200
 
 
+def test_estado_captcha_activo(client):
+    """La web pregunta si tiene que pintar el captcha; por defecto, sí."""
+    r = client.get("/api/captcha/estado")
+    assert r.status_code == 200 and r.json() == {"activo": True}
+    assert r.headers["cache-control"] == "no-store"
+
+
+def test_estado_captcha_desactivado(fake, monkeypatch):
+    """Con ALTCHA_ENABLED=false (tests, desarrollo) la web no pinta el widget."""
+    app = create_app(make_settings(altcha_enabled=False))
+    fake.install(monkeypatch)
+    assert TestClient(app).get("/api/captcha/estado").json() == {"activo": False}
+
+
 def test_get_captcha_entrega_reto_firmado(client):
     """GET /api/captcha devuelve un reto con firma y caducidad, sin caché."""
     r = client.get("/api/captcha")
