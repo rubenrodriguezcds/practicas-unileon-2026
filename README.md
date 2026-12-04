@@ -124,6 +124,7 @@ docker compose ps             # db (healthy) y web (Up)
 | `OLLAMA_URL` | Dónde está Ollama (embeddings del asistente). En desarrollo, el túnel SSH al servidor: `http://host.docker.internal:11435` (por defecto); en el servidor, `http://localhost:11434` |
 | `EMBEDDINGS_MODELO` | Modelo de embeddings en Ollama. Por defecto `bge-m3` (1024 dimensiones, el tamaño de la tabla) |
 | `CHAT_MODELO` | Modelo de chat en Ollama para el resumen con IA del buscador. Por defecto `gemma4:e2b` |
+| `E2E_PASSWORD` | Solo para los tests de Selenium (`e2e/`): contraseña con la que entran si la del admin ya no es `APP_ADMIN_PASSWORD`. Ver [e2e/README.md](e2e/README.md) |
 
 Para generar un `APP_SECRET` o un `ALTCHA_HMAC_KEY`:
 
