@@ -1,7 +1,7 @@
 /**
  * Tests de la sección «Validación» de la ficha del proyecto.
  *
- * Para qué: comprobar lo que ve el director de proyectos: cada validación con su ✅/❌/⚠️, la
+ * Para qué: comprobar lo que ve el director de proyectos: cada validación con su icono de estado, la
  * explicación y, al desplegar, todos los documentos donde aparece y el resumen de la IA; el resumen «N de M cumplen», añadir (con el error
  * de la API si el patrón no vale), editar, borrar con confirmación, validar una y «Validar todo»
  * de una en una con su progreso, siguiendo aunque una falle (p. ej. las de IA, aún no disponibles).
