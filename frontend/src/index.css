@@ -123,10 +123,32 @@ td.acciones a { font-size: 0.9rem; }
 
 /* --- Validaciones de contenido (components/Validaciones.tsx) --- */
 .validaciones td.estado { font-size: 1.15rem; text-align: center; width: 2rem; }
-.validaciones code { font-size: 0.85rem; background: #f3f4f6; padding: 0.1rem 0.3rem; border-radius: 0.25rem; word-break: break-all; }
+.validaciones code { font-size: 0.85rem; background: #f3f4f6; padding: 0.1rem 0.3rem; border-radius: 0.25rem; overflow-wrap: anywhere; }
 .validaciones details { font-size: 0.85rem; color: #4b5563; margin-top: 0.25rem; }
 .validaciones details p { margin: 0.25rem 0 0; white-space: pre-wrap; color: #1f2937; }
 .validaciones .resumen-ia { padding: 0.4rem 0.6rem; border-left: 3px solid #2563eb; background: #eff6ff; }
 .validaciones ul.pruebas { margin: 0.4rem 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
 .validaciones .resumen { margin: 0; font-weight: 600; }
 .validaciones td .error { display: block; }
+
+/* --- Pantallas estrechas (móvil): que nada se salga por la derecha --- */
+/* Sin esto, las tablas (sobre todo la columna de botones) eran más anchas que la pantalla y estiraban
+   la tarjeta, que se salía por la derecha. Comprobado a 375 px (iPhone) con capturas. */
+#root { min-width: 0; }
+.pagina { box-sizing: border-box; min-width: 0; }
+td { overflow-wrap: anywhere; }
+/* …salvo los botones y enlaces de acciones: «Borrar» no se parte nunca en «Borra / r». */
+td.acciones { overflow-wrap: normal; }
+td.acciones button, td.acciones a { white-space: nowrap; }
+@media (max-width: 640px) {
+  .pagina { margin: 1rem 0.5rem; padding: 1rem; gap: 1rem; }
+  .menu { padding: 0.5rem 0.75rem; gap: 0.5rem; }
+  .menu a { padding: 0.4rem 0.5rem; }
+  th, td { padding: 0.45rem 0.3rem; }
+  th { letter-spacing: 0; overflow-wrap: anywhere; }
+  /* Los botones de cada fila bajan a otra línea en vez de ensanchar la tabla. */
+  /* Los botones de cada fila se apilan (uno debajo de otro) en vez de ensanchar la tabla. */
+  td.acciones > * { display: block; width: 100%; margin: 0.25rem 0; text-align: center; box-sizing: border-box; }
+  td.acciones > * + * { margin-left: 0; }
+  form.fila .ancho { min-width: 100%; }
+}
