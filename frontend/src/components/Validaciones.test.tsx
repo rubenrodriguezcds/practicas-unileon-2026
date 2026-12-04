@@ -274,4 +274,17 @@ describe('Validaciones', () => {
     await fila('Aparecen las VLAN')
     expect(screen.queryByLabelText('Copiar de una plantilla')).not.toBeInTheDocument()
   })
+
+  it('un usuario normal ve las validaciones y puede validar, pero no añadir, editar, borrar ni copiar', async () => {
+    vi.mocked(listTemplates).mockResolvedValue([{ id: 4, nombre: 'Red', descripcion: null, num_validaciones: 1 }])
+    render(<Validaciones proyectoId={7} admin={false} />)
+    const f = within(await fila('Aparecen las VLAN'))
+    expect(f.getByRole('button', { name: 'Validar' })).toBeInTheDocument()
+    expect(f.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(f.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Validar todo' })).toBeEnabled()
+    expect(screen.queryByRole('form', { name: 'Nueva validación' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Copiar de una plantilla')).not.toBeInTheDocument()
+    expect(listTemplates).not.toHaveBeenCalled()
+  })
 })

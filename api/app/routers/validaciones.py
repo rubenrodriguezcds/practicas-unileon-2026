@@ -16,7 +16,7 @@ Contrato (la sección «Validación» de la ficha depende de él):
   campo      = {"nombre","etiqueta","tipo": "texto"|"entero","ayuda","ejemplo","max_longitud","minimo"}
   resultado  = null (sin validar) o {"estado": "ok"|"falla"|"error","explicacion","resumen","ejecutada",
                "pruebas": [{"documento_id","documento","paginas","texto"}]}
-  En todos: 401 sin sesión · 403 si no es administrador · 503 bbdd caída.
+  En todos: 401 sin sesión · 503 bbdd caída. POST, PUT y DELETE de validaciones: 403 si no es administrador.
 
 Decisiones:
   - Los tipos NO están fijos aquí: los define el catálogo (app/validadores/). `tipo` es su código y
@@ -26,7 +26,8 @@ Decisiones:
   - Editar una validación borra su resultado: ya no corresponde a lo que se comprueba.
   - Ejecutar le pide al catálogo la pieza del tipo. Una validación de un tipo que ya no existe
     (p. ej. retirado del catálogo) queda en «error», no rompe la página.
-  - Solo el administrador, como el resto de pantallas de proyectos.
+  - Ver, ejecutar y el catálogo: cualquier usuario con sesión. Crear, editar y borrar: solo el
+    administrador (reunión del 04-12). Ejecutar no cambia la validación, solo comprueba.
 
 Quién lo usa: main.py lo registra; usa db.py, deps.py y app/validadores/.
 """
@@ -38,12 +39,14 @@ from pydantic import BaseModel, StringConstraints
 
 from app import db, validadores
 from app.db import get_conn
-from app.deps import require_admin
+from app.deps import require_admin, require_user
 
-# Tres routers (bajo /api/proyectos, /api/validaciones y /api/tipos-validacion), todos solo para administrador.
-proyectos_router = APIRouter(prefix="/api/proyectos", dependencies=[Depends(require_admin)])
-router = APIRouter(prefix="/api/validaciones", dependencies=[Depends(require_admin)])
-tipos_router = APIRouter(prefix="/api/tipos-validacion", dependencies=[Depends(require_admin)])
+# Tres routers (bajo /api/proyectos, /api/validaciones y /api/tipos-validacion) para cualquier usuario con
+# sesión: ver y ejecutar. Crear, editar y borrar piden además administrador (SOLO_ADMIN en cada endpoint).
+proyectos_router = APIRouter(prefix="/api/proyectos", dependencies=[Depends(require_user)])
+router = APIRouter(prefix="/api/validaciones", dependencies=[Depends(require_user)])
+tipos_router = APIRouter(prefix="/api/tipos-validacion", dependencies=[Depends(require_user)])
+SOLO_ADMIN = [Depends(require_admin)]
 
 PROYECTO_NO_EXISTE = "El proyecto no existe"
 NO_EXISTE = "La validación no existe"
@@ -80,7 +83,7 @@ def listar(proyecto_id: int, conn=Depends(get_conn)):
     return lista
 
 
-@proyectos_router.post("/{proyecto_id}/validaciones", status_code=201)
+@proyectos_router.post("/{proyecto_id}/validaciones", status_code=201, dependencies=SOLO_ADMIN)
 def crear(proyecto_id: int, body: ValidacionIn, conn=Depends(get_conn)):
     """Añade una validación al final de la lista del proyecto."""
     validacion = db.create_validation(conn, proyecto_id, body.nombre, body.tipo, configurar_o_422(conn, body))
@@ -89,7 +92,7 @@ def crear(proyecto_id: int, body: ValidacionIn, conn=Depends(get_conn)):
     return validacion
 
 
-@router.put("/{validacion_id}")
+@router.put("/{validacion_id}", dependencies=SOLO_ADMIN)
 def editar(validacion_id: int, body: ValidacionIn, conn=Depends(get_conn)):
     """Cambia nombre, tipo o configuración; el resultado anterior se borra."""
     validacion = db.update_validation(conn, validacion_id, body.nombre, body.tipo, configurar_o_422(conn, body))
@@ -98,7 +101,7 @@ def editar(validacion_id: int, body: ValidacionIn, conn=Depends(get_conn)):
     return validacion
 
 
-@router.delete("/{validacion_id}", status_code=204)
+@router.delete("/{validacion_id}", status_code=204, dependencies=SOLO_ADMIN)
 def borrar(validacion_id: int, conn=Depends(get_conn)):
     if not db.delete_validation(conn, validacion_id):
         raise HTTPException(404, NO_EXISTE)

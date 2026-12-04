@@ -41,6 +41,10 @@
 > código (catálogo en `api/app/validadores/`) y las **plantillas** («Proyecto de red») se copian a
 > los proyectos del mismo tipo.
 >
+> **Permisos:** cualquier usuario con sesión ve proyectos, documentos y validaciones, ejecuta
+> validaciones y busca; crear, editar, borrar, las plantillas, los usuarios y los roles son solo del
+> administrador.
+>
 > **Navegación:** la pantalla principal es Proyectos; el menú tiene Proyectos y Buscador, y el
 > desplegable de la cuenta (arriba a la derecha) Usuarios, Roles, Plantillas y Cerrar sesión.
 
@@ -164,7 +168,7 @@ python -c "import secrets;print(secrets.token_hex(32))"
 | Aplicación web | http://localhost/login |
 | Recuperar contraseña | http://localhost/reset-password (o «¿Olvidaste tu contraseña?» en el login) |
 | Pantalla principal | http://localhost/proyectos (al entrar se abre Proyectos) |
-| Gestión de proyectos y documentos | http://localhost/proyectos (o «Proyectos» en el menú) |
+| Proyectos y documentos | http://localhost/proyectos (o «Proyectos» en el menú). Todos los usuarios los ven; solo el administrador crea, edita, sube y borra |
 | Validaciones de un proyecto | Sección «Validación» de la ficha del proyecto: añadir, «Validar todo», «Copiar de una plantilla»; las de IA necesitan el túnel a Ollama |
 | Buscador del asistente | http://localhost/buscador (o «Buscador» en el menú); necesita el túnel a Ollama |
 | Gestión de usuarios (solo administrador) | http://localhost/usuarios (o desplegable de la cuenta → «Usuarios») |
@@ -224,7 +228,7 @@ python -c "import secrets;print(secrets.token_hex(32))"
 | ![PUT](https://img.shields.io/badge/PUT-fca130?style=flat-square) | `/api/usuarios/{id}/roles/{rol_id}` | 204 asocia el rol · 404 usuario o rol inexistente |
 | ![DELETE](https://img.shields.io/badge/DELETE-f93e3e?style=flat-square) | `/api/usuarios/{id}/roles/{rol_id}` | 204 quita el rol |
 
-**Proyectos y documentos** (solo administrador: 401 sin sesión, **403** si el usuario no es administrador):
+**Proyectos y documentos** (401 sin sesión; los GET, cualquier usuario; POST, PUT y DELETE, **403** si no es administrador):
 
 | Método | Ruta | Respuesta |
 |---|---|---|
@@ -237,14 +241,14 @@ python -c "import secrets;print(secrets.token_hex(32))"
 | ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/documentos/{id}` (`?ver=1` para abrirlo en el navegador) | 200 el archivo · 404 · 303 al login si se abre desde el navegador sin sesión |
 | ![DELETE](https://img.shields.io/badge/DELETE-f93e3e?style=flat-square) | `/api/documentos/{id}` | 204 · 404 |
 
-**Buscador del asistente** (solo administrador; necesita Ollama, ver `OLLAMA_URL`):
+**Buscador del asistente** (cualquier usuario con sesión; necesita Ollama, ver `OLLAMA_URL`):
 
 | Método | Ruta | Respuesta |
 |---|---|---|
 | ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/busqueda?q=<pregunta>&proyecto_id=<opcional>` | 200 hasta 10 trozos de más a menos parecido (`documento`, `proyecto`, `titulos`, `paginas`, `texto`, `puntuacion_vector`, `puntuacion_texto`, `puntuacion`) · 422 pregunta vacía o de más de 500 caracteres · 502 Ollama da error (p. ej. modelo no descargado) · 503 Ollama no responde |
 | ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/busqueda/resumen?q=<pregunta>&proyecto_id=<opcional>` | 200 `{"resumen", "fuentes"}`: párrafo de IA que cita `[1]`…`[n]`, los `n` primeros resultados de la misma búsqueda (`resumen: null` si no hay resultados, sin llamar al modelo) · mismos 422 · 502/503 si falla Ollama |
 
-**Validaciones de contenido** (solo administrador; los tipos y sus campos los da `GET /api/tipos-validacion`):
+**Validaciones de contenido** (ver, ejecutar y el catálogo, cualquier usuario con sesión; crear, editar, borrar y copiar de una plantilla, **403** si no es administrador. Los tipos y sus campos los da `GET /api/tipos-validacion`):
 
 | Método | Ruta | Respuesta |
 |---|---|---|
@@ -445,7 +449,7 @@ api/                      Backend FastAPI
   app/routers/captcha.py  Entrega retos del captcha
   app/routers/roles.py    Gestión de roles (solo administrador)
   app/routers/usuarios.py Gestión de usuarios y de sus roles (solo administrador)
-  app/routers/proyectos.py  Gestión de proyectos y documentos (solo administrador)
+  app/routers/proyectos.py  Proyectos y documentos (ver: todos; cambiar: administrador)
   app/routers/busqueda.py Buscador del asistente: búsqueda híbrida y resumen con IA
   app/routers/validaciones.py  Validaciones de un proyecto y catálogo de tipos
   app/routers/plantillas.py    Plantillas de validaciones y copiarlas a un proyecto

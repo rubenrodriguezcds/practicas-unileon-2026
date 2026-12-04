@@ -12,7 +12,7 @@ from fastapi import Depends
 from fastapi.testclient import TestClient
 
 from app import db
-from app.deps import require_admin
+from app.deps import require_admin, require_user
 from app.main import create_app
 from tests.factories import FakeDB, make_settings, solve_captcha
 
@@ -32,6 +32,10 @@ def client(fake, monkeypatch):
 
     @app.get("/api/solo-admin")
     def solo_admin(me: dict = Depends(require_admin)):
+        return {"username": me["username"]}
+
+    @app.get("/api/con-sesion")
+    def con_sesion(me: dict = Depends(require_user)):
         return {"username": me["username"]}
 
     conn = fake.install(monkeypatch)
@@ -71,3 +75,9 @@ def test_usuario_borrado_es_401(client, fake):
     login(client, "pepe", "clave")
     del fake.users["pepe"]
     assert client.get("/api/solo-admin").status_code == 401
+
+
+def test_require_user_pide_sesion_pero_no_ser_admin(client):
+    assert client.get("/api/con-sesion").status_code == 401
+    login(client, "pepe", "clave")
+    assert client.get("/api/con-sesion").json() == {"username": "pepe"}

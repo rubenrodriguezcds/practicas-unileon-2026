@@ -10,6 +10,8 @@
  * desde el listado de Proyectos.tsx.
  *
  * Notas:
+ *  - Un usuario que no es administrador ve los datos, los documentos («Ver», «Descargar») y las
+ *    validaciones, pero no «Editar», la zona de subir ni «Borrar» (la API también lo impide con 403).
  *  - Cada archivo se sube en su propia petición y en serie (no todos a la vez, para no mandar
  *    50 MB × N de golpe). Cada uno muestra su estado: subiendo, subido o el mensaje de la API
  *    («Tipo de archivo no permitido», «Ya existe…»). Si uno falla, los demás siguen.
@@ -66,7 +68,8 @@ type Subida = { nombre: string; estado: 'subiendo' | 'subido' | 'error'; mensaje
 const TEXTO_ESTADO = { subiendo: 'Subiendo…', subido: 'Subido' }
 
 /** Detalle de un proyecto con sus documentos y la zona de subida. */
-export default function ProyectoDetallePage() {
+/** @param props.admin si el usuario es administrador: solo él edita, sube y borra. */
+export default function ProyectoDetallePage({ admin = true }: { admin?: boolean }) {
   const id = Number(useParams().id)
   const [proyecto, setProyecto] = useState<ProyectoDetalle | null>(null)
   const [error, setError] = useState('')
@@ -189,18 +192,20 @@ export default function ProyectoDetallePage() {
                 <dt>Tipo</dt><dd>{proyecto.tipo ?? '—'}</dd>
                 <dt>Descripción</dt><dd>{proyecto.descripcion ?? '—'}</dd>
               </dl>
-              <button
-                type="button"
-                className="secundario suelto"
-                onClick={() => setEditando({ nombre: proyecto.nombre, tipo: proyecto.tipo ?? '', descripcion: proyecto.descripcion ?? '' })}
-              >
-                Editar
-              </button>
+              {admin && (
+                <button
+                  type="button"
+                  className="secundario suelto"
+                  onClick={() => setEditando({ nombre: proyecto.nombre, tipo: proyecto.tipo ?? '', descripcion: proyecto.descripcion ?? '' })}
+                >
+                  Editar
+                </button>
+              )}
             </>
           )}
 
           <h2>Documentos</h2>
-          <DropZone onFiles={subir} disabled={subiendo} />
+          {admin && <DropZone onFiles={subir} disabled={subiendo} />}
 
           {subidas.length > 0 && (
             <ul className="subidas" aria-label="Subidas">
@@ -231,7 +236,7 @@ export default function ProyectoDetallePage() {
                     <td className="acciones">
                       {d.visible && <a href={documentUrl(d.id, true)} target="_blank" rel="noopener noreferrer">Ver</a>}
                       <a href={documentUrl(d.id, false)}>Descargar</a>
-                      <button className="peligro" onClick={() => setBorrando(d)}>Borrar</button>
+                      {admin && <button className="peligro" onClick={() => setBorrando(d)}>Borrar</button>}
                     </td>
                   </tr>
                 ))}
@@ -239,7 +244,7 @@ export default function ProyectoDetallePage() {
             </table>
           )}
 
-          <Validaciones proyectoId={id} />
+          <Validaciones proyectoId={id} admin={admin} />
         </>
       )}
 

@@ -71,9 +71,20 @@ def test_sin_sesion_401(fake, monkeypatch, method, url, body):
     assert cliente(fake, monkeypatch).request(method, url, json=body).status_code == 401
 
 
-@pytest.mark.parametrize("method, url, body", ENDPOINTS)
-def test_usuario_normal_403(fake, monkeypatch, method, url, body):
+# Reunión del 04-12: un usuario normal ve las validaciones y las ejecuta (comprobar no cambia nada);
+# crearlas, editarlas y borrarlas es del administrador.
+@pytest.mark.parametrize("method, url, body", [e for e in ENDPOINTS if e[0] != "get"])
+def test_usuario_normal_no_puede_crear_editar_ni_borrar_403(fake, monkeypatch, method, url, body):
     assert cliente(fake, monkeypatch, "pepe", "clave").request(method, url, json=body).status_code == 403
+
+
+def test_usuario_normal_ve_y_ejecuta_las_validaciones(admin, fake, monkeypatch):
+    red(fake)
+    vid = admin.post("/api/proyectos/1/validaciones", json=VLAN).json()["id"]
+    pepe = cliente(fake, monkeypatch, "pepe", "clave")
+    assert [v["nombre"] for v in pepe.get("/api/proyectos/1/validaciones").json()] == ["Aparecen las VLAN"]
+    assert pepe.post(f"/api/validaciones/{vid}/ejecutar").json()["resultado"]["estado"] == "ok"
+    assert pepe.get("/api/tipos-validacion").status_code == 200
 
 
 def test_crear_y_listar_en_el_orden_en_que_se_crean(admin):
@@ -168,9 +179,8 @@ def test_borrar_el_proyecto_borra_sus_validaciones(admin, fake):
 
 # --- Ejecutar (paso 2: validaciones por patrón) ---
 
-def test_ejecutar_exige_administrador(fake, monkeypatch):
+def test_ejecutar_exige_sesion(fake, monkeypatch):
     assert cliente(fake, monkeypatch).post("/api/validaciones/1/ejecutar").status_code == 401
-    assert cliente(fake, monkeypatch, "pepe", "clave").post("/api/validaciones/1/ejecutar").status_code == 403
 
 
 def test_ejecutar_inexistente_404(admin):
@@ -320,9 +330,8 @@ def test_catalogo_de_tipos_con_sus_campos(admin):
     assert all(t["nombre"] and t["descripcion"] for t in tipos.values())
 
 
-def test_catalogo_exige_administrador(fake, monkeypatch):
+def test_catalogo_exige_sesion(fake, monkeypatch):
     assert cliente(fake, monkeypatch).get("/api/tipos-validacion").status_code == 401
-    assert cliente(fake, monkeypatch, "pepe", "clave").get("/api/tipos-validacion").status_code == 403
 
 
 def test_tipo_desconocido_422_con_los_que_hay(admin):

@@ -10,7 +10,7 @@ Contrato (la página «Buscador» depende de él):
   GET /api/busqueda?q=<pregunta>&proyecto_id=<opcional>
     → 200 [{"documento_id","documento","proyecto_id","proyecto","titulos","paginas","texto",
             "puntuacion_vector","puntuacion_texto","puntuacion"}], de más a menos parecido (máx. 10)
-    · 401 sin sesión · 403 si no es administrador
+    · 401 sin sesión
     · 422 pregunta vacía, de más de 500 caracteres, o proyecto_id no numérico
     · 503 Ollama no responde · 502 Ollama responde con error (p. ej. modelo no descargado)
 
@@ -21,10 +21,10 @@ Contrato (la página «Buscador» depende de él):
       los resultados). Sin resultados: resumen null y encontrado false, sin llamar al modelo. Va
       aparte de la búsqueda para que los resultados salgan al instante y el resumen (segundos)
       llegue después.
-    · mismos 401/403/422 · 503/502 si falla Ollama (embeddings o modelo de chat)
+    · mismos 401/422 · 503/502 si falla Ollama (embeddings o modelo de chat)
 
-Solo el administrador, como el resto de pantallas de proyectos: aún no hay permisos por proyecto,
-y la búsqueda devuelve texto de cualquier documento.
+Cualquier usuario con sesión puede buscar (reunión del 04-12): todos ven todos los proyectos. Si un
+día hay permisos por proyecto, la búsqueda tendrá que filtrar por ellos (pendiente P18).
 
 Quién lo usa: main.py lo registra; usa embeddings.py, resumen.py, db.py y deps.py.
 """
@@ -35,9 +35,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app import db, embeddings, resumen
 from app.db import get_conn
-from app.deps import require_admin
+from app.deps import require_user
 
-router = APIRouter(prefix="/api/busqueda", dependencies=[Depends(require_admin)])
+router = APIRouter(prefix="/api/busqueda", dependencies=[Depends(require_user)])
 
 PREGUNTA_MAX = 500
 TROZOS_RESUMEN = 4  # menos trozos = menos que leer para el modelo = resumen antes (sin GPU, leer es lo lento)
