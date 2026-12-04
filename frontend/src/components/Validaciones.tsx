@@ -11,6 +11,8 @@
  * Quién lo usa: pages/ProyectoDetalle.tsx, debajo de los documentos.
  *
  * Notas:
+ *  - Un usuario que no es administrador ve las validaciones y puede validarlas (comprobar no cambia
+ *    nada), pero no añadir, editar, borrar ni copiar de una plantilla (la API también lo impide con 403).
  *  - «Validar todo» las ejecuta DE UNA EN UNA (una petición cada una): las de IA tardan ~1 min y
  *    una sola petición para todas se cortaría. Si una falla (p. ej. Ollama caído), lo muestra en
  *    su fila y sigue con la siguiente.
@@ -76,7 +78,8 @@ function Pruebas({ resultado }: { resultado: ResultadoValidacion }) {
   )
 }
 
-export default function Validaciones({ proyectoId }: { proyectoId: number }) {
+/** @param props.admin si el usuario es administrador: solo él añade, edita, borra y copia plantillas. */
+export default function Validaciones({ proyectoId, admin = true }: { proyectoId: number; admin?: boolean }) {
   const [validaciones, setValidaciones] = useState<Validacion[] | null>(null)
   const [tipos, setTipos] = useState<TipoValidacion[]>([])
   const [plantillas, setPlantillas] = useState<Plantilla[]>([])
@@ -91,9 +94,9 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
 
   useEffect(() => {
     listValidationTypes().then(setTipos).catch((err) => setError(mensaje(err)))
-    listTemplates().then(setPlantillas).catch(() => setPlantillas([]))  // sin plantillas, no se ofrece copiar
+    if (admin) listTemplates().then(setPlantillas).catch(() => setPlantillas([]))  // sin plantillas, no se ofrece copiar
     listValidations(proyectoId).then(setValidaciones).catch((err) => setError(mensaje(err)))
-  }, [proyectoId])
+  }, [proyectoId, admin])
 
   const reemplazar = (v: Validacion) => setValidaciones((vs) => (vs ?? []).map((x) => (x.id === v.id ? v : x)))
 
@@ -235,8 +238,8 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
                     </td>
                     <td className="acciones">
                       <button className="secundario" disabled={busy} onClick={() => validarUna(v.id)}>Validar</button>
-                      <button className="secundario" disabled={busy} onClick={() => setEditando(v.id)}>Editar</button>
-                      <button className="peligro" disabled={busy} onClick={() => setBorrando(v)}>Borrar</button>
+                      {admin && <button className="secundario" disabled={busy} onClick={() => setEditando(v.id)}>Editar</button>}
+                      {admin && <button className="peligro" disabled={busy} onClick={() => setBorrando(v)}>Borrar</button>}
                     </td>
                   </tr>
                 ))}
@@ -244,16 +247,18 @@ export default function Validaciones({ proyectoId }: { proyectoId: number }) {
             </table>
           )}
 
-          <FormularioValidacion
-            key={editando ?? 'nueva'}
-            tipos={tipos}
-            inicial={editada}
-            busy={busy}
-            onGuardar={guardar}
-            onCancelar={() => setEditando(null)}
-          />
+          {admin && (
+            <FormularioValidacion
+              key={editando ?? 'nueva'}
+              tipos={tipos}
+              inicial={editada}
+              busy={busy}
+              onGuardar={guardar}
+              onCancelar={() => setEditando(null)}
+            />
+          )}
 
-          {plantillas.length > 0 && (
+          {admin && plantillas.length > 0 && (
             <div className="fila copiar-plantilla">
               <label className="ancho">
                 Copiar de una plantilla

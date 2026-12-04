@@ -3,11 +3,10 @@
 Para qué: es lo que llaman las pantallas de proyectos del frontend para crear, listar, editar y
 borrar proyectos, y para subir, ver, descargar y borrar sus documentos.
 
-Por qué existe: la issue #7 pide un menú de gestión de proyectos. De momento solo lo usa el
-administrador (como roles): los dos routers dependen de `require_admin` (app/deps.py; el de
-documentos a través de `admin_o_login`, que solo cambia la respuesta sin sesión), así que no hay
-forma de añadir un endpoint aquí y olvidarse de protegerlo. Abrirlo a más usuarios es cambiar esa
-dependencia.
+Por qué existe: la issue #7 pide un menú de gestión de proyectos. Permisos (reunión del 04-12):
+cualquier usuario con sesión VE proyectos y documentos (los dos routers dependen de `require_user`,
+el de documentos a través de `usuario_o_login`, que solo cambia la respuesta sin sesión); crear,
+editar, borrar y subir piden además `require_admin` (SOLO_ADMIN en cada uno de esos endpoints).
 
 Contrato (el frontend depende de él):
   GET    /api/proyectos            → 200 [{"id","nombre","tipo","descripcion","num_documentos"}] por nombre
@@ -21,7 +20,7 @@ Contrato (el frontend depende de él):
                                      de un tipo que se puede ver) · 404 · 303 al login si es un enlace
                                      del navegador sin sesión
   DELETE /api/documentos/{id}      → 204 · 404
-  En todos: 401 sin sesión · 403 si no es administrador · 422 datos no válidos · 503 bbdd caída.
+  En todos: 401 sin sesión · 422 datos no válidos · 503 bbdd caída. POST, PUT y DELETE: 403 si no es administrador.
 
 Decisiones:
   - Nombre de proyecto único sin distinguir mayúsculas («Web» = «web»), aunque la issue no lo pide:
@@ -43,27 +42,29 @@ from starlette.datastructures import UploadFile
 
 from app import db
 from app.db import get_conn
-from app.deps import require_admin
+from app.deps import require_admin, require_user
 from app.documentos import charset_texto, content_disposition, limpiar_nombre, tipo_de
 
 
-def admin_o_login(request: Request, conn=Depends(get_conn)) -> dict:
-    """`require_admin`, pero un enlace del navegador sin sesión va al login en vez de a un JSON de error.
+def usuario_o_login(request: Request, conn=Depends(get_conn)) -> dict:
+    """`require_user`, pero un enlace del navegador sin sesión va al login en vez de a un JSON de error.
 
     «Ver» y «Descargar» son enlaces normales: con la sesión caducada, el navegador enseñaría (o
     bajaría como si fuera el documento) el JSON del 401. Solo en GET y solo si el navegador pide
     HTML (es una navegación): un DELETE o una llamada desde código siguen recibiendo el 401.
     """
     try:
-        return require_admin(request, conn)
+        return require_user(request, conn)
     except HTTPException as e:
         if e.status_code == 401 and request.method == "GET" and "text/html" in request.headers.get("accept", ""):
             raise HTTPException(303, headers={"Location": "/login"}) from None
         raise
 
 
-router = APIRouter(prefix="/api/proyectos", dependencies=[Depends(require_admin)])
-documentos_router = APIRouter(prefix="/api/documentos", dependencies=[Depends(admin_o_login)])
+# Ver es de cualquier usuario con sesión; cada endpoint que crea, edita o borra pide además admin.
+router = APIRouter(prefix="/api/proyectos", dependencies=[Depends(require_user)])
+documentos_router = APIRouter(prefix="/api/documentos", dependencies=[Depends(usuario_o_login)])
+SOLO_ADMIN = [Depends(require_admin)]
 
 DUPLICADO_MSG = "Ya existe un proyecto con ese nombre"
 NO_EXISTE_MSG = "El proyecto no existe"
@@ -106,7 +107,7 @@ def listar(conn=Depends(get_conn)):
     return db.list_projects(conn)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=SOLO_ADMIN)
 def crear(body: ProyectoIn, conn=Depends(get_conn)):
     """Crea un proyecto.
 
@@ -142,7 +143,7 @@ def detalle(proyecto_id: int, conn=Depends(get_conn)):
     return proyecto
 
 
-@router.put("/{proyecto_id}")
+@router.put("/{proyecto_id}", dependencies=SOLO_ADMIN)
 def editar(proyecto_id: int, body: ProyectoIn, conn=Depends(get_conn)):
     """Cambia el nombre, el tipo y la descripción de un proyecto (sus documentos no se tocan).
 
@@ -158,7 +159,7 @@ def editar(proyecto_id: int, body: ProyectoIn, conn=Depends(get_conn)):
     return proyecto
 
 
-@router.delete("/{proyecto_id}", status_code=204)
+@router.delete("/{proyecto_id}", status_code=204, dependencies=SOLO_ADMIN)
 def borrar(proyecto_id: int, conn=Depends(get_conn)):
     """Borra un proyecto y todos sus documentos (la bbdd los borra en cascada).
 
@@ -170,7 +171,7 @@ def borrar(proyecto_id: int, conn=Depends(get_conn)):
     return Response(status_code=204)
 
 
-@router.post("/{proyecto_id}/documentos", status_code=201)
+@router.post("/{proyecto_id}/documentos", status_code=201, dependencies=SOLO_ADMIN)
 async def subir(proyecto_id: int, request: Request, conn=Depends(get_conn)):
     """Añade un documento a un proyecto (multipart, campo «archivo»).
 
@@ -241,7 +242,7 @@ def descargar(documento_id: int, ver: bool = False, conn=Depends(get_conn)):
     return Response(doc["contenido"], media_type=content_type, headers=headers)
 
 
-@documentos_router.delete("/{documento_id}", status_code=204)
+@documentos_router.delete("/{documento_id}", status_code=204, dependencies=SOLO_ADMIN)
 def borrar_documento(documento_id: int, conn=Depends(get_conn)):
     """Borra un documento.
 

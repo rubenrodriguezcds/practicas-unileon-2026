@@ -9,6 +9,8 @@
  * funciones de proyectos de src/api/client.ts y el aviso de components/ConfirmDialog.tsx.
  *
  * Notas:
+ *  - Un usuario que no es administrador ve el listado, pero no el formulario de crear ni «Borrar»
+ *    (la API también se lo impide con 403).
  *  - Nombre, tipo y descripción se editan en el detalle (ProyectoDetalle.tsx), junto a sus documentos.
  *  - Al crear se puede elegir una plantilla de validaciones (pages/Plantillas.tsx): el proyecto nace con una
  *    copia de sus validaciones. El desplegable solo aparece si hay plantillas.
@@ -35,7 +37,8 @@ function avisoBorrado(p: Proyecto) {
 }
 
 /** Gestión de proyectos: alta, listado y borrado. */
-export default function Proyectos() {
+/** @param props.admin si el usuario es administrador: solo él crea y borra proyectos. */
+export default function Proyectos({ admin = true }: { admin?: boolean }) {
   const [proyectos, setProyectos] = useState<Proyecto[] | null>(null)
   const [error, setError] = useState('')
   const [nuevo, setNuevo] = useState(VACIO)
@@ -50,8 +53,8 @@ export default function Proyectos() {
   }, [])
 
   useEffect(() => {
-    listTemplates().then(setPlantillas).catch(() => setPlantillas([]))  // sin plantillas, no se ofrece elegir
-  }, [])
+    if (admin) listTemplates().then(setPlantillas).catch(() => setPlantillas([]))  // sin plantillas, no se ofrece elegir
+  }, [admin])
 
   /** Ejecuta una acción sobre la API; si va bien recarga el listado, si falla muestra el error. */
   async function accion(fn: () => Promise<unknown>): Promise<boolean> {
@@ -86,30 +89,32 @@ export default function Proyectos() {
     <main className="pagina">
       <h1>Proyectos</h1>
 
-      <form className="fila" onSubmit={crear} aria-label="Nuevo proyecto">
-        <label>
-          Nombre
-          <input value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} maxLength={100} />
-        </label>
-        <label>
-          Tipo
-          <input value={nuevo.tipo} onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })} maxLength={100} />
-        </label>
-        <label className="ancho">
-          Descripción
-          <input value={nuevo.descripcion} onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })} maxLength={1000} />
-        </label>
-        {plantillas.length > 0 && (
+      {admin && (
+        <form className="fila" onSubmit={crear} aria-label="Nuevo proyecto">
           <label>
-            Plantilla de validaciones
-            <select id="proyecto-plantilla" value={nuevo.plantilla} onChange={(e) => setNuevo({ ...nuevo, plantilla: e.target.value })}>
-              <option value="">Ninguna</option>
-              {plantillas.map((p) => <option key={p.id} value={p.id}>{p.nombre} ({p.num_validaciones})</option>)}
-            </select>
+            Nombre
+            <input value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} maxLength={100} />
           </label>
-        )}
-        <button type="submit" disabled={busy || !nuevo.nombre.trim()}>Crear proyecto</button>
-      </form>
+          <label>
+            Tipo
+            <input value={nuevo.tipo} onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })} maxLength={100} />
+          </label>
+          <label className="ancho">
+            Descripción
+            <input value={nuevo.descripcion} onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })} maxLength={1000} />
+          </label>
+          {plantillas.length > 0 && (
+            <label>
+              Plantilla de validaciones
+              <select id="proyecto-plantilla" value={nuevo.plantilla} onChange={(e) => setNuevo({ ...nuevo, plantilla: e.target.value })}>
+                <option value="">Ninguna</option>
+                {plantillas.map((p) => <option key={p.id} value={p.id}>{p.nombre} ({p.num_validaciones})</option>)}
+              </select>
+            </label>
+          )}
+          <button type="submit" disabled={busy || !nuevo.nombre.trim()}>Crear proyecto</button>
+        </form>
+      )}
 
       {error && <p role="alert" className="error">{error}</p>}
 
@@ -129,7 +134,7 @@ export default function Proyectos() {
                 <td>{p.tipo ?? '—'}</td>
                 <td>{p.num_documentos}</td>
                 <td className="acciones">
-                  <button className="peligro" disabled={busy} onClick={() => setBorrando(p)}>Borrar</button>
+                  {admin && <button className="peligro" disabled={busy} onClick={() => setBorrando(p)}>Borrar</button>}
                 </td>
               </tr>
             ))}

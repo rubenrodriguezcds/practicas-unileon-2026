@@ -72,12 +72,32 @@ def test_sin_sesion_es_401(anon, method, url, body):
     assert call(anon, method, url, body).status_code == 401
 
 
-@pytest.mark.parametrize("method,url,body", ENDPOINTS)
-def test_usuario_normal_es_403(anon, fake, method, url, body):
+# Reunión del 04-12: un usuario normal VE proyectos y documentos; crear, editar y borrar es del admin.
+LECTURAS = [e for e in ENDPOINTS if e[0] == "get"]
+ESCRITURAS = [e for e in ENDPOINTS if e[0] != "get"]
+
+
+@pytest.mark.parametrize("method,url,body", ESCRITURAS)
+def test_usuario_normal_no_puede_cambiar_nada_403(anon, fake, method, url, body):
     fake.add_project("x", {"a.pdf": b"%PDF"})
     login(anon, "pepe", "clave")
     assert call(anon, method, url, body).status_code == 403
     assert [p["nombre"] for p in fake.proyectos.values()] == ["x"] and len(fake.documentos) == 1
+
+
+@pytest.mark.parametrize("method,url,body", LECTURAS)
+def test_usuario_normal_puede_ver_proyectos_y_documentos(anon, fake, method, url, body):
+    fake.add_project("x", {"a.pdf": b"%PDF"})
+    login(anon, "pepe", "clave")
+    assert call(anon, method, url, body).status_code == 200
+
+
+def test_usuario_normal_ve_el_listado_y_la_ficha_con_sus_documentos(anon, fake):
+    fake.add_project("Web", {"a.pdf": b"%PDF", "b.txt": b"hola"})
+    login(anon, "pepe", "clave")
+    assert [p["nombre"] for p in anon.get("/api/proyectos").json()] == ["Web"]
+    assert [d["nombre"] for d in anon.get("/api/proyectos/1").json()["documentos"]] == ["a.pdf", "b.txt"]
+    assert anon.get("/api/documentos/2?ver=1").text == "hola"
 
 
 # --- listado ---
@@ -398,11 +418,11 @@ def test_enlace_del_navegador_sin_sesion_lleva_al_login(anon, fake):
     assert r.status_code == 303 and r.headers["location"] == "/login"
 
 
-def test_enlace_del_navegador_de_usuario_normal_sigue_siendo_403(anon, fake):
+def test_enlace_del_navegador_de_usuario_normal_descarga_el_documento(anon, fake):
     fake.add_project("Web", {"a.pdf": b"%PDF"})
     login(anon, "pepe", "clave")
     r = anon.get("/api/documentos/1", headers={"Accept": "text/html"}, follow_redirects=False)
-    assert r.status_code == 403
+    assert r.status_code == 200 and r.content == b"%PDF"
 
 
 def test_borrar_documento_sin_sesion_sigue_siendo_401(anon, fake):

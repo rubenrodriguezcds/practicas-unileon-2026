@@ -75,8 +75,8 @@ export default function App() {
         <Route path="/roles" element={user?.es_admin ? <Roles /> : <Navigate to="/proyectos" replace />} />
         <Route path="/usuarios" element={user?.es_admin ? <Usuarios yo={user.username} /> : <Navigate to="/proyectos" replace />} />
         <Route path="/usuarios/:id" element={user?.es_admin ? <UsuarioDetalle yo={user.username} onCambio={refrescar} /> : <Navigate to="/proyectos" replace />} />
-        <Route path="/proyectos" element={<Proyectos />} />
-        <Route path="/proyectos/:id" element={<ProyectoDetalle />} />
+        <Route path="/proyectos" element={<Proyectos admin={!!user?.es_admin} />} />
+        <Route path="/proyectos/:id" element={<ProyectoDetalle admin={!!user?.es_admin} />} />
         <Route path="/buscador" element={<Buscador />} />
         <Route path="/plantillas" element={user?.es_admin ? <Plantillas /> : <Navigate to="/proyectos" replace />} />
         <Route path="/plantillas/:id" element={user?.es_admin ? <PlantillaDetalle /> : <Navigate to="/proyectos" replace />} />

@@ -333,3 +333,27 @@ describe('ProyectoDetalle', () => {
     })
   })
 })
+
+// Reunión del 04-12: un usuario normal ve proyectos, documentos y validaciones, pero no puede cambiar nada.
+describe('Usuario normal (no administrador)', () => {
+  it('en el listado no ve el formulario de crear ni «Borrar»', async () => {
+    render(<MemoryRouter><Proyectos admin={false} /></MemoryRouter>)
+    expect(await screen.findByText('Web')).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'Nuevo proyecto' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
+    expect(listTemplates).not.toHaveBeenCalled()  // las plantillas son solo del admin (403)
+  })
+
+  it('en la ficha ve los documentos (Ver y Descargar) pero no puede editar, subir ni borrar', async () => {
+    render(
+      <MemoryRouter initialEntries={['/proyectos/1']}>
+        <Routes><Route path="/proyectos/:id" element={<ProyectoDetallePage admin={false} />} /></Routes>
+      </MemoryRouter>,
+    )
+    const f = await fila('a.pdf')
+    expect(within(f).getByRole('link', { name: 'Descargar' })).toBeInTheDocument()
+    expect(within(f).queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Arrastra aquí los archivos/)).not.toBeInTheDocument()
+  })
+})
