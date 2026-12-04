@@ -22,14 +22,17 @@ import { useEffect, useRef } from 'react'
  * @param props.confirmar texto del botón de confirmar (p. ej. «Borrar»).
  * @param props.onConfirm se llama al confirmar.
  * @param props.onCancel se llama al pulsar «Cancelar» o Escape.
+ * @param props.id prefijo de los id del diálogo y sus botones (para los tests de Selenium); distinto
+ *   en cada aviso de una misma pantalla, para que no se repitan.
  */
-export default function ConfirmDialog({ open, titulo, mensaje, confirmar, onConfirm, onCancel }: {
+export default function ConfirmDialog({ open, titulo, mensaje, confirmar, onConfirm, onCancel, id = 'confirmar' }: {
   open: boolean
   titulo: string
   mensaje: string
   confirmar: string
   onConfirm: () => void
   onCancel: () => void
+  id?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
 
@@ -42,15 +45,16 @@ export default function ConfirmDialog({ open, titulo, mensaje, confirmar, onConf
 
   return (
     <dialog
+      id={id}
       ref={ref}
-      aria-labelledby="confirm-titulo"
+      aria-labelledby={`${id}-titulo`}
       onCancel={(e) => { e.preventDefault(); onCancel() }}
     >
-      <h2 id="confirm-titulo">{titulo}</h2>
+      <h2 id={`${id}-titulo`}>{titulo}</h2>
       <p>{mensaje}</p>
       <div className="botones">
-        <button className="secundario" onClick={onCancel}>Cancelar</button>
-        <button className="peligro" onClick={onConfirm}>{confirmar}</button>
+        <button id={`${id}-cancelar`} className="secundario" onClick={onCancel}>Cancelar</button>
+        <button id={`${id}-aceptar`} className="peligro" onClick={onConfirm}>{confirmar}</button>
       </div>
     </dialog>
   )

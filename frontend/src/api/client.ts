@@ -57,6 +57,18 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
 }
 
 /**
+ * Si el captcha está activo (GET /api/captcha/estado). Con ALTCHA_ENABLED=false (tests, desarrollo)
+ * Login y Reseteo no pintan el widget. Si la API no responde, se da por activo: es lo seguro.
+ */
+export async function captchaActivo(): Promise<boolean> {
+  try {
+    return (await (await request('/api/captcha/estado')).json()).activo !== false
+  } catch {
+    return true
+  }
+}
+
+/**
  * Inicia sesión con usuario, contraseña y captcha (POST /api/auth/login).
  * @param altcha payload del captcha resuelto (componente Captcha).
  * @returns el usuario autenticado y si es administrador.

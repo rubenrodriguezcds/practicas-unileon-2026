@@ -38,10 +38,11 @@ export default function DropZone({ onFiles, disabled = false }: { onFiles: (file
       onDrop={soltar}
     >
       <p>Arrastra aquí los archivos o pulsa para elegirlos</p>
-      <button type="button" className="secundario" disabled={disabled} onClick={() => input.current?.click()}>
+      <button id="subida-elegir" type="button" className="secundario" disabled={disabled} onClick={() => input.current?.click()}>
         Elegir archivos
       </button>
       <input
+        id="subida-archivos"
         ref={input}
         type="file"
         multiple

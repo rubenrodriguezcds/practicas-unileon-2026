@@ -79,8 +79,8 @@ export default function FormularioValidacion({ tipos, inicial, busy, onGuardar, 
               onChange={(e) => setForm({ ...form, valores: { ...form.valores, [c.nombre]: e.target.value } })} />
           </label>
         ))}
-        <button type="submit" disabled={busy || !completo}>{inicial ? 'Guardar' : 'Añadir'}</button>
-        {inicial && onCancelar && <button type="button" className="secundario" onClick={onCancelar}>Cancelar</button>}
+        <button id="validacion-guardar" type="submit" disabled={busy || !completo}>{inicial ? 'Guardar' : 'Añadir'}</button>
+        {inicial && onCancelar && <button id="validacion-cancelar" type="button" className="secundario" onClick={onCancelar}>Cancelar</button>}
       </form>
       {tipo && <p className="hint">{tipo.descripcion}</p>}
     </>

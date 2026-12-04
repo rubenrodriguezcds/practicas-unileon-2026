@@ -138,6 +138,7 @@ docker compose ps             # db (healthy) y web (Up)
 | `EMBEDDINGS_MODELO` | Modelo de embeddings en Ollama. Por defecto `bge-m3` (1024 dimensiones, el tamaño de la tabla) |
 | `CHAT_MODELO` | Modelo de chat en Ollama para el resumen con IA del buscador y las validaciones con IA. Por defecto `gemma4:e2b` |
 | `VALIDACION_UMBRAL` | Parecido mínimo (0-1) para que un trozo se le pase a la IA en una validación de tipo pregunta. Por defecto `0.35` (bajo a propósito: solo descarta lo claramente ajeno) |
+| `E2E_PASSWORD` | Solo para los tests de Selenium (`e2e/`): contraseña con la que entran si la del admin ya no es `APP_ADMIN_PASSWORD`. Ver [e2e/README.md](e2e/README.md) |
 
 Para generar un `APP_SECRET` o un `ALTCHA_HMAC_KEY`:
 

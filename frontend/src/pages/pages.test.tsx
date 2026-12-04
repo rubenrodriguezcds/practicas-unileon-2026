@@ -13,13 +13,13 @@
  * un payload distinto en cada montaje: así se ve si se envía y si se ha pedido un reto nuevo.
  */
 
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import App from '../App'
-import { ApiError, listProjects, listRoles, listUsers, login, logout, me, resetPassword } from '../api/client'
+import { ApiError, captchaActivo, listProjects, listRoles, listUsers, login, logout, me, resetPassword } from '../api/client'
 import Layout from '../components/Layout'
 import Login from './Login'
 import ResetPassword from './ResetPassword'
@@ -30,6 +30,7 @@ vi.mock('../api/client', async (orig) => ({
   logout: vi.fn(),
   me: vi.fn(),
   resetPassword: vi.fn(),
+  captchaActivo: vi.fn(),
   listRoles: vi.fn(),
   listProjects: vi.fn(),
   listUsers: vi.fn(),
@@ -50,6 +51,7 @@ vi.mock('../components/Captcha', async () => {
 beforeEach(() => {
   vi.clearAllMocks()
   mounts = 0
+  vi.mocked(captchaActivo).mockResolvedValue(true)
 })
 
 const ADMIN = { username: 'admin', es_admin: true }
@@ -109,6 +111,31 @@ describe('Login', () => {
   it('muestra el logo', () => {
     inRouter(<Login onLogin={vi.fn()} />)
     expect(screen.getByRole('img', { name: 'CDS' })).toHaveAttribute('src', '/cds-logo.png')
+  })
+})
+
+describe('captcha desactivado (ALTCHA_ENABLED=false)', () => {
+  beforeEach(() => { vi.mocked(captchaActivo).mockResolvedValue(false) })
+
+  it('Login no pinta el captcha y entra solo con usuario y contraseña', async () => {
+    vi.mocked(login).mockResolvedValue(ADMIN)
+    inRouter(<Login onLogin={vi.fn()} />)
+    await userEvent.type(screen.getByLabelText('Usuario'), 'admin')
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'secreto')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled())
+    expect(screen.queryByRole('button', { name: 'Resolver captcha' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(login).toHaveBeenCalledWith('admin', 'secreto', '')
+  })
+
+  it('Reseteo no pinta el captcha y envía solo con el usuario', async () => {
+    vi.mocked(resetPassword).mockResolvedValue({ detail: 'ok' })
+    inRouter(<ResetPassword />)
+    await userEvent.type(screen.getByLabelText('Usuario'), 'admin')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enviar contraseña nueva' })).toBeEnabled())
+    expect(screen.queryByRole('button', { name: 'Resolver captcha' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar contraseña nueva' }))
+    expect(resetPassword).toHaveBeenCalledWith('admin', '')
   })
 })
 

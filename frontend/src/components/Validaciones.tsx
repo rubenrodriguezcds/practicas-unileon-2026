@@ -211,8 +211,8 @@ export default function Validaciones({ proyectoId, admin = true }: { proyectoId:
         mayúsculas ni acentos; las preguntas las responde la IA citando el trozo.
       </p>
 
-      {error && <p role="alert" className="error">{error}</p>}
-      {ok && <p role="status" className="ok">{ok}</p>}
+      {error && <p id="validaciones-error" role="alert" className="error">{error}</p>}
+      {ok && <p id="validaciones-ok" role="status" className="ok">{ok}</p>}
 
       {validaciones === null ? (
         !error && <p className="hint">Cargando…</p>
@@ -226,7 +226,7 @@ export default function Validaciones({ proyectoId, admin = true }: { proyectoId:
               </p>
             )}
             {progreso && <span role="status" className="hint">{progreso}</span>}
-            <button onClick={validarTodo} disabled={busy || lista.length === 0}>Validar todo</button>
+            <button id="validaciones-validar-todo" onClick={validarTodo} disabled={busy || lista.length === 0}>Validar todo</button>
           </div>
 
           {lista.length === 0 ? (
@@ -238,7 +238,7 @@ export default function Validaciones({ proyectoId, admin = true }: { proyectoId:
               </thead>
               <tbody>
                 {lista.map((v) => (
-                  <tr key={v.id}>
+                  <tr key={v.id} id={`validacion-${v.id}`}>
                     <td className="estado"><Estado v={v} error={errores[v.id]} /></td>
                     <td>
                       <strong>{v.nombre}</strong>
@@ -251,9 +251,9 @@ export default function Validaciones({ proyectoId, admin = true }: { proyectoId:
                       )}
                     </td>
                     <td className="acciones">
-                      <button className="secundario" disabled={busy} onClick={() => validarUna(v.id)}>Validar</button>
-                      {admin && <button className="secundario" disabled={busy} onClick={() => setEditando(v.id)}>Editar</button>}
-                      {admin && <button className="peligro" disabled={busy} onClick={() => setBorrando(v)}>Borrar</button>}
+                      <button id={`validacion-validar-${v.id}`} className="secundario" disabled={busy} onClick={() => validarUna(v.id)}>Validar</button>
+                      {admin && <button id={`validacion-editar-${v.id}`} className="secundario" disabled={busy} onClick={() => setEditando(v.id)}>Editar</button>}
+                      {admin && <button id={`validacion-borrar-${v.id}`} className="peligro" disabled={busy} onClick={() => setBorrando(v)}>Borrar</button>}
                     </td>
                   </tr>
                 ))}
@@ -281,7 +281,7 @@ export default function Validaciones({ proyectoId, admin = true }: { proyectoId:
                   {plantillas.map((p) => <option key={p.id} value={p.id}>{p.nombre} ({p.num_validaciones})</option>)}
                 </select>
               </label>
-              <button type="button" className="secundario" disabled={busy || !plantilla} onClick={copiar}>Copiar</button>
+              <button id="validacion-copiar" type="button" className="secundario" disabled={busy || !plantilla} onClick={copiar}>Copiar</button>
             </div>
           )}
         </>
@@ -294,6 +294,7 @@ export default function Validaciones({ proyectoId, admin = true }: { proyectoId:
         confirmar="Borrar"
         onConfirm={confirmarBorrado}
         onCancel={() => setBorrando(null)}
+        id="confirmar-borrar-validacion"
       />
     </section>
   )

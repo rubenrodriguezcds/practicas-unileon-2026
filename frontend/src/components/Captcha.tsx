@@ -45,5 +45,5 @@ export default function Captcha({ onChange }: { onChange: (payload: string | nul
     return () => widget.removeEventListener('statechange', listener)
   }, [onChange])
 
-  return <altcha-widget ref={ref} challenge="/api/captcha" language="es-es" name="altcha" />
+  return <altcha-widget id="captcha" ref={ref} challenge="/api/captcha" language="es-es" name="altcha" />
 }

@@ -88,7 +88,7 @@ export default function Usuarios({ yo }: { yo: string }) {
     <main className="pagina">
       <h1>Usuarios</h1>
 
-      <form className="fila" onSubmit={crear} aria-label="Nuevo usuario">
+      <form id="usuarios-form" className="fila" onSubmit={crear} aria-label="Nuevo usuario">
         <label>
           Usuario
           <input id="nuevo-usuario" value={nuevo.username} onChange={(e) => setNuevo({ ...nuevo, username: e.target.value })} maxLength={50} autoComplete="off" />
@@ -101,11 +101,11 @@ export default function Usuarios({ yo }: { yo: string }) {
           <input id="nuevo-admin" type="checkbox" checked={nuevo.es_admin} onChange={(e) => setNuevo({ ...nuevo, es_admin: e.target.checked })} />
           Administrador
         </label>
-        <button type="submit" disabled={busy || !nuevo.username.trim() || !nuevo.email.trim()}>Crear usuario</button>
+        <button id="usuarios-crear" type="submit" disabled={busy || !nuevo.username.trim() || !nuevo.email.trim()}>Crear usuario</button>
       </form>
       <p className="hint">La contraseña se genera sola y se envía al email del usuario.</p>
 
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && <p id="usuarios-error" role="alert" className="error">{error}</p>}
       {ok && <p role="status" className="ok">{ok}</p>}
 
       {usuarios === null ? (
@@ -113,7 +113,7 @@ export default function Usuarios({ yo }: { yo: string }) {
       ) : (
         <>
           <div className="barra-acciones">
-            <button className="peligro" disabled={busy || marcados.size === 0} onClick={borrarMarcados}>
+            <button id="usuarios-borrar-seleccionados" className="peligro" disabled={busy || marcados.size === 0} onClick={borrarMarcados}>
               Borrar seleccionados{marcados.size > 0 ? ` (${marcados.size})` : ''}
             </button>
           </div>
@@ -121,7 +121,7 @@ export default function Usuarios({ yo }: { yo: string }) {
             <thead>
               <tr>
                 <th>
-                  <input type="checkbox" aria-label="Seleccionar todos" checked={todosMarcados} disabled={borrables.length === 0}
+                  <input id="usuarios-seleccionar-todos" type="checkbox" aria-label="Seleccionar todos" checked={todosMarcados} disabled={borrables.length === 0}
                     onChange={() => setMarcados(todosMarcados ? new Set() : new Set(borrables.map((u) => u.id)))} />
                 </th>
                 <th>Usuario</th><th>Email</th><th>Administrador</th><th>Roles</th>
@@ -129,13 +129,13 @@ export default function Usuarios({ yo }: { yo: string }) {
             </thead>
             <tbody>
               {usuarios.map((u) => (
-                <tr key={u.id} className={marcados.has(u.id) ? 'seleccionada' : undefined}>
+                <tr key={u.id} id={`usuario-${u.id}`} className={marcados.has(u.id) ? 'seleccionada' : undefined}>
                   <td>
-                    <input type="checkbox" aria-label={`Seleccionar ${u.username}`} checked={marcados.has(u.id)}
+                    <input id={`usuario-seleccionar-${u.id}`} type="checkbox" aria-label={`Seleccionar ${u.username}`} checked={marcados.has(u.id)}
                       disabled={u.username === yo} title={u.username === yo ? 'No puedes borrarte a ti mismo' : undefined}
                       onChange={() => marcar(u.id)} />
                   </td>
-                  <td><Link to={`/usuarios/${u.id}`}>{u.username}</Link>{u.username === yo && <span className="hint"> (tú)</span>}</td>
+                  <td><Link id={`usuario-abrir-${u.id}`} to={`/usuarios/${u.id}`}>{u.username}</Link>{u.username === yo && <span className="hint"> (tú)</span>}</td>
                   <td>{u.email ?? '—'}</td>
                   <td>{u.es_admin ? 'Sí' : '—'}</td>
                   <td>{u.num_roles}</td>

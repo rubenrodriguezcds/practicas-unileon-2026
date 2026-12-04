@@ -11,11 +11,14 @@
  *   - El mensaje de éxito es siempre el mismo, exista o no el usuario: lo decide la API para no
  *     revelar qué usuarios hay.
  *   - Tras cada envío (vaya bien o mal) el captcha se reinicia: cada reto vale una sola vez.
+ *
+ * Con el captcha desactivado (ALTCHA_ENABLED=false, para tests o desarrollo) no se pinta el widget ni
+ * se espera a resolverlo: lo pregunta a la API al montarse (captchaActivo).
  */
 
-import { useState, type SubmitEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { resetPassword } from '../api/client'
+import { captchaActivo, resetPassword } from '../api/client'
 import Captcha from '../components/Captcha'
 import Logo from '../components/Logo'
 import Marca from '../components/Marca'
@@ -24,6 +27,12 @@ export default function ResetPassword() {
   const [username, setUsername] = useState('')
   const [altcha, setAltcha] = useState<string | null>(null)
   const [captchaKey, setCaptchaKey] = useState(0)
+  // Hasta saber la respuesta se trata como activo: el botón espera, que es lo seguro.
+  const [conCaptcha, setConCaptcha] = useState(true)
+
+  useEffect(() => {
+    captchaActivo().then(setConCaptcha)
+  }, [])
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -49,18 +58,18 @@ export default function ResetPassword() {
       <Logo />
       <main className="card">
         <Marca />
-        <form onSubmit={submit}>
+        <form id="reset-form" onSubmit={submit}>
           <h1>Recuperar contraseña</h1>
           <p className="hint">Te enviaremos una contraseña nueva al correo de tu cuenta.</p>
           <label>
             Usuario
-            <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
+            <input id="reset-usuario" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
           </label>
-          <Captcha key={captchaKey} onChange={setAltcha} />
-          <button type="submit" disabled={busy || !username || !altcha}>Enviar contraseña nueva</button>
+          {conCaptcha && <Captcha key={captchaKey} onChange={setAltcha} />}
+          <button id="reset-enviar" type="submit" disabled={busy || !username || (conCaptcha && !altcha)}>Enviar contraseña nueva</button>
           {message && <p role="status" className="ok">{message}</p>}
-          {error && <p role="alert" className="error">{error}</p>}
-          <Link to="/login" className="link">Volver a iniciar sesión</Link>
+          {error && <p id="reset-error" role="alert" className="error">{error}</p>}
+          <Link id="reset-volver" to="/login" className="link">Volver a iniciar sesión</Link>
         </form>
       </main>
     </>

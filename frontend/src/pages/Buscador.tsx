@@ -44,7 +44,7 @@ function conCitas(texto: string, fuentes: number, ir: (n: number) => void): Reac
     return (
       <span key={i} className="citas">
         {numeros.map((n) => (
-          <button key={n} type="button" className="cita" aria-label={`Ir a la fuente ${n}`} onClick={() => ir(n)}>{n}</button>
+          <button key={n} id={`cita-${n}`} type="button" className="cita" aria-label={`Ir a la fuente ${n}`} onClick={() => ir(n)}>{n}</button>
         ))}
       </span>
     )
@@ -105,7 +105,7 @@ export default function Buscador() {
 
   const pocoRelevantes = resumen?.estado === 'listo' && !resumen.encontrado
   const lista = resultados?.length ? (
-    <section className="resultados" aria-label="Resultados">
+    <section id="resultados" className="resultados" aria-label="Resultados">
       {resultados.map((r, i) => (
         <article
           key={`${r.documento_id}-${i}`}
@@ -114,7 +114,7 @@ export default function Buscador() {
         >
           <header>
             <span className="numero">[{i + 1}]</span>
-            <Link to={`/proyectos/${r.proyecto_id}`}>{r.documento}</Link>
+            <Link id={`resultado-abrir-${i + 1}`} to={`/proyectos/${r.proyecto_id}`}>{r.documento}</Link>
             <span className="seccion">{r.proyecto}</span>
             {r.titulos.length > 0 && <span className="seccion">{r.titulos.join(' › ')}</span>}
             {r.paginas.length > 0 && (
@@ -135,7 +135,7 @@ export default function Buscador() {
       <h1>Buscador</h1>
       <p className="hint">Prueba de la búsqueda del asistente: los trozos de documentos que más se parecen a la pregunta.</p>
 
-      <form className="fila" onSubmit={buscar} aria-label="Buscar">
+      <form id="buscador-form" className="fila" onSubmit={buscar} aria-label="Buscar">
         <label className="ancho">
           Pregunta
           <input id="pregunta" value={pregunta} onChange={(e) => setPregunta(e.target.value)} maxLength={500} autoComplete="off" />
@@ -147,14 +147,14 @@ export default function Buscador() {
             {proyectos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
           </select>
         </label>
-        <button type="submit" disabled={busy || !pregunta.trim()}>Buscar</button>
+        <button id="buscador-buscar" type="submit" disabled={busy || !pregunta.trim()}>Buscar</button>
       </form>
 
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && <p id="buscador-error" role="alert" className="error">{error}</p>}
       {busy && <p className="hint">Buscando…</p>}
 
       {resumen && (
-        <section className="resumen-ia" aria-label="Resumen con IA" aria-live="polite" aria-busy={resumen.estado === 'cargando'}>
+        <section id="resumen-ia" className="resumen-ia" aria-label="Resumen con IA" aria-live="polite" aria-busy={resumen.estado === 'cargando'}>
           <h2>Resumen con IA</h2>
           {resumen.estado === 'cargando' && <p className="hint">Generando resumen…</p>}
           {resumen.estado === 'listo' && <p className="texto">{conCitas(resumen.texto, resumen.fuentes, irAFuente)}</p>}
@@ -165,7 +165,7 @@ export default function Buscador() {
 
       {resultados !== null && resultados.length === 0 && <p className="hint">No hay trozos que se parezcan</p>}
       {lista && (pocoRelevantes ? (
-        <details className="poco-relevantes">
+        <details id="poco-relevantes" className="poco-relevantes">
           <summary>Ver {resultados?.length} resultados poco relevantes</summary>
           {lista}
         </details>

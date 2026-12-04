@@ -90,18 +90,18 @@ export default function Proyectos({ admin = true }: { admin?: boolean }) {
       <h1>Proyectos</h1>
 
       {admin && (
-        <form className="fila" onSubmit={crear} aria-label="Nuevo proyecto">
+        <form id="proyectos-form" className="fila" onSubmit={crear} aria-label="Nuevo proyecto">
           <label>
             Nombre
-            <input value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} maxLength={100} />
+            <input id="proyectos-nombre" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} maxLength={100} />
           </label>
           <label>
             Tipo
-            <input value={nuevo.tipo} onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })} maxLength={100} />
+            <input id="proyectos-tipo" value={nuevo.tipo} onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })} maxLength={100} />
           </label>
           <label className="ancho">
             Descripción
-            <input value={nuevo.descripcion} onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })} maxLength={1000} />
+            <input id="proyectos-descripcion" value={nuevo.descripcion} onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })} maxLength={1000} />
           </label>
           {plantillas.length > 0 && (
             <label>
@@ -112,11 +112,11 @@ export default function Proyectos({ admin = true }: { admin?: boolean }) {
               </select>
             </label>
           )}
-          <button type="submit" disabled={busy || !nuevo.nombre.trim()}>Crear proyecto</button>
+          <button id="proyectos-crear" type="submit" disabled={busy || !nuevo.nombre.trim()}>Crear proyecto</button>
         </form>
       )}
 
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && <p id="proyectos-error" role="alert" className="error">{error}</p>}
 
       {proyectos === null ? (
         !error && <p className="hint">Cargando…</p>
@@ -129,12 +129,12 @@ export default function Proyectos({ admin = true }: { admin?: boolean }) {
           </thead>
           <tbody>
             {proyectos.map((p) => (
-              <tr key={p.id}>
-                <td><Link to={`/proyectos/${p.id}`}>{p.nombre}</Link></td>
+              <tr key={p.id} id={`proyecto-${p.id}`}>
+                <td><Link id={`proyecto-abrir-${p.id}`} to={`/proyectos/${p.id}`}>{p.nombre}</Link></td>
                 <td>{p.tipo ?? '—'}</td>
                 <td>{p.num_documentos}</td>
                 <td className="acciones">
-                  {admin && <button className="peligro" disabled={busy} onClick={() => setBorrando(p)}>Borrar</button>}
+                  {admin && <button id={`proyecto-borrar-${p.id}`} className="peligro" disabled={busy} onClick={() => setBorrando(p)}>Borrar</button>}
                 </td>
               </tr>
             ))}
