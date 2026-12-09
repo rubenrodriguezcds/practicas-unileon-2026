@@ -4,6 +4,7 @@ Un navegador de verdad abre la app levantada con Docker y recorre los flujos com
 persona: entrar, crear un proyecto, subir un documento, crear usuarios y roles… Comprueban que web,
 API y base de datos encajan. Los tests unitarios (`cd api && pytest -q`, `cd frontend && npm test`)
 prueban cada pieza aislada; estos prueban el conjunto, y por eso **necesitan la app levantada**.
+Hoy son 13 tests: 4 de IA (`-m ia`, necesitan Ollama) y 9 sin IA (2 de ellos, la limpieza, sin navegador).
 
 ## Qué hay
 
