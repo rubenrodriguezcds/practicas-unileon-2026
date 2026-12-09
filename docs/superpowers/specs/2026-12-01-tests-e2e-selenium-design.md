@@ -1,5 +1,10 @@
 # Tests de punta a punta con Selenium — diseño
 
+> **Nota (estado actual):** después se añadieron `e2e/test_ia.py` (indexado, buscador con resumen y
+> validaciones; marca `ia`, se lanzan con `pytest -m ia` y se saltan si Ollama no responde) y
+> `e2e/test_limpieza.py` (la limpieza, sin navegador). Las ayudas (`entrar`, `esperar`,
+> `nombre_unico`, configuración) están en `e2e/utilidades.py`; `conftest.py` tiene las fixtures.
+
 ## Qué se quiere
 
 Tests *end to end*: un navegador de verdad abre la app levantada con Docker y recorre los flujos

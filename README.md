@@ -29,11 +29,13 @@
 > **Issue #6:** gestión de usuarios (alta con contraseña por correo, edición, borrado en lote y
 > sus roles), solo para el administrador.
 >
-> **Issue #7:** gestión de proyectos y de sus documentos adjuntos, solo para el administrador.
+> **Issue #7:** gestión de proyectos y de sus documentos adjuntos (hoy los ven todos los usuarios con
+> sesión; ver «Permisos»).
 >
 > **Asistente IA, fase 1:** cada documento subido se lee (Docling), se trocea y se vectoriza
 > (bge-m3 en Ollama) en segundo plano; la ficha del proyecto muestra su estado y la página
-> «Buscador» permite probar la búsqueda por significado y por palabras.
+> «Buscador» permite probar la búsqueda por significado y por palabras, con un resumen de la IA
+> (Gemma) que cita los trozos encontrados.
 >
 > **Validaciones de contenido:** cada proyecto tiene una lista de cosas que tienen que aparecer en
 > sus documentos (patrones de texto, un mínimo de apariciones o preguntas a la IA) con su ✅/❌, los
@@ -72,7 +74,7 @@ flowchart LR
         indexador -- "db:5432" --> pg
         indexador -- "docling:5001" --> docling
     end
-    ollama(["Ollama · bge-m3<br/>(servidor, por túnel SSH)"])
+    ollama(["Ollama · bge-m3 + gemma4:e2b<br/>(servidor, por túnel SSH)"])
 
     nav -- ":80" --> web
     clientebd -- ":1521" --> pg
@@ -108,6 +110,9 @@ ordenador (ver «Asistente IA» en [Uso](#uso)); en el servidor, directamente (v
 
 **Requisitos:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) (o Docker Engine + Compose v2).
 
+> **¿Primera vez?** La guía [INSTALACION.md](INSTALACION.md) lo cuenta paso a paso desde cero:
+> requisitos, `.env`, Ollama en local o por túnel, arranque, comprobaciones y primer uso.
+
 ```bash
 git clone https://github.com/rubenrodriguezcds/practicas-unileon-2026.git
 cd practicas-unileon-2026
@@ -135,10 +140,11 @@ docker compose ps             # db (healthy) y web (Up)
 | `DOCUMENTO_MAX_MB` | Tamaño máximo de cada documento adjunto a un proyecto, en MB. Por defecto `50` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Servidor de correo para el reseteo. **Vacío = modo log** (ver aviso abajo) |
 | `SMTP_TLS` | `starttls` (puerto 587, Brevo y Gmail; por defecto), `ssl` (465) o `none` |
-| `OLLAMA_URL` | Dónde está Ollama (embeddings del asistente). En desarrollo, el túnel SSH al servidor: `http://host.docker.internal:11435` (por defecto); en el servidor, `http://host.docker.internal:11434` (ver [Despliegue](#despliegue-en-el-servidor)) |
+| `OLLAMA_URL` | Dónde está Ollama (embeddings del asistente). En desarrollo, el túnel SSH al servidor: `http://host.docker.internal:11435` (por defecto); con Ollama en la misma máquina que Docker, como en el servidor, `http://host.docker.internal:11434` (`localhost` no sirve: dentro de un contenedor es el propio contenedor; ver [INSTALACION.md](INSTALACION.md) y [Despliegue](#despliegue-en-el-servidor)) |
 | `EMBEDDINGS_MODELO` | Modelo de embeddings en Ollama. Por defecto `bge-m3` (1024 dimensiones, el tamaño de la tabla) |
 | `CHAT_MODELO` | Modelo de chat en Ollama para el resumen con IA del buscador y las validaciones con IA. Por defecto `gemma4:e2b` |
 | `VALIDACION_UMBRAL` | Parecido mínimo (0-1) para que un trozo se le pase a la IA en una validación de tipo pregunta. Por defecto `0.35` (bajo a propósito: solo descarta lo claramente ajeno) |
+| `INDEXADOR_MAX_INTENTOS`, `INDEXADOR_COLGADO_MIN`, `INDEXADOR_ESPERA_S` | Ajuste fino del indexador (opcionales): fallos seguidos antes de dejar un documento en «error» (`3`), minutos tras los que un «procesando» se da por colgado (`30`) y pausa sin trabajo en segundos (`5`) |
 | `E2E_PASSWORD` | Solo para los tests de Selenium (`e2e/`): contraseña con la que entran si la del admin ya no es `APP_ADMIN_PASSWORD`. Ver [e2e/README.md](e2e/README.md) |
 
 Para generar un `APP_SECRET` o un `ALTCHA_HMAC_KEY`:
@@ -208,7 +214,7 @@ corre en la misma máquina como servicio del sistema (`systemd`), fuera de Docke
 
 ```mermaid
 flowchart LR
-    pc(["Tu ordenador<br/>(navegador)"]) -->|"VPN · http :80<br/>o túnel SSH :8080"| web
+    pc(["Tu ordenador<br/>(navegador)"]) -->|"VPN + túnel SSH :8080"| web
     subgraph srv["Servidor (Ubuntu 26.04)"]
         subgraph dk["docker compose"]
             web["web :80"] --> db[("db")]
@@ -227,8 +233,9 @@ flowchart LR
 
 ### Usarla
 
-Con la VPN conectada, abre **`http://<ip del servidor>/login`** en el navegador. Otra opción, que
-cifra el tráfico (la web es HTTP), es un túnel SSH:
+Con la VPN conectada, se entra por un túnel SSH. Abrir directamente `http://<ip del servidor>/login`
+**no sirve**: la página carga, pero el captcha da «Falló la verificación», porque necesita un
+contexto seguro del navegador (HTTPS o `localhost`). El túnel, además, cifra el tráfico:
 
 ```bash
 ssh -N -o ServerAliveInterval=15 -L 8080:localhost:80 <usuario>@<ip del servidor>
@@ -241,7 +248,8 @@ datos**: lo que subas en una no aparece en la otra.
 ### Instalación desde cero
 
 Todos los comandos se ejecutan en el servidor (`ssh <usuario>@<ip del servidor>`). El usuario
-necesita `sudo`.
+necesita `sudo`. Es el caso concreto de nuestro servidor; la guía general, para cualquier
+máquina, es [INSTALACION.md](INSTALACION.md).
 
 <details>
 <summary><b>1. Comprobar la máquina</b> (solo mira, no cambia nada)</summary>
@@ -425,6 +433,7 @@ servidor (`ALTCHA_ENABLED=false` y `docker compose up -d web`) y borran todo lo 
 | ![POST](https://img.shields.io/badge/POST-49cc90?style=flat-square) | `/api/auth/login` `{"username","password","altcha"}` | 200 `{"username","es_admin"}` + cookie de sesión · 400 captcha no válido · 401 si las credenciales no son válidas |
 | ![POST](https://img.shields.io/badge/POST-49cc90?style=flat-square) | `/api/auth/reset` `{"username","altcha"}` | 202 siempre con el mismo mensaje · 400 captcha no válido · 429 demasiados intentos |
 | ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/captcha` | 200 reto del captcha (caduca en 5 minutos) |
+| ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/captcha/estado` | 200 `{"activo"}`: si el captcha está activo (con `ALTCHA_ENABLED=false` la web no muestra el widget) |
 | ![POST](https://img.shields.io/badge/POST-49cc90?style=flat-square) | `/api/auth/logout` | 204 |
 | ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/auth/me` | 200 `{"username","es_admin"}` · 401 sin sesión |
 | ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/health` | 200 `{"status":"ok"}` |
@@ -458,7 +467,7 @@ servidor (`ALTCHA_ENABLED=false` y `docker compose up -d web`) y borran todo lo 
 |---|---|---|
 | ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/proyectos` | 200 lista de proyectos por nombre, con `num_documentos` |
 | ![POST](https://img.shields.io/badge/POST-49cc90?style=flat-square) | `/api/proyectos` `{"nombre","tipo","descripcion"}` | 201 proyecto creado · 409 nombre repetido |
-| ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/proyectos/{id}` | 200 proyecto con sus documentos (`id`, `nombre`, `tamano`, `visible`) · 404 |
+| ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/proyectos/{id}` | 200 proyecto con sus documentos (`id`, `nombre`, `tamano`, `visible`, `indexado` con el estado del asistente) · 404 |
 | ![PUT](https://img.shields.io/badge/PUT-fca130?style=flat-square) | `/api/proyectos/{id}` `{"nombre","tipo","descripcion"}` | 200 proyecto editado · 404 · 409 nombre repetido |
 | ![DELETE](https://img.shields.io/badge/DELETE-f93e3e?style=flat-square) | `/api/proyectos/{id}` | 204 (borra también sus documentos) · 404 |
 | ![POST](https://img.shields.io/badge/POST-49cc90?style=flat-square) | `/api/proyectos/{id}/documentos` (multipart, campo `archivo`) | 201 documento · 404 · 409 nombre repetido · 411 sin `Content-Length` · 413 demasiado grande · 415 tipo no permitido · 422 vacío |
@@ -470,7 +479,7 @@ servidor (`ALTCHA_ENABLED=false` y `docker compose up -d web`) y borran todo lo 
 | Método | Ruta | Respuesta |
 |---|---|---|
 | ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/busqueda?q=<pregunta>&proyecto_id=<opcional>` | 200 hasta 10 trozos de más a menos parecido (`documento`, `proyecto`, `titulos`, `paginas`, `texto`, `puntuacion_vector`, `puntuacion_texto`, `puntuacion`) · 422 pregunta vacía o de más de 500 caracteres · 502 Ollama da error (p. ej. modelo no descargado) · 503 Ollama no responde |
-| ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/busqueda/resumen?q=<pregunta>&proyecto_id=<opcional>` | 200 `{"resumen", "fuentes"}`: párrafo de IA que cita `[1]`…`[n]`, los `n` primeros resultados de la misma búsqueda (`resumen: null` si no hay resultados, sin llamar al modelo) · mismos 422 · 502/503 si falla Ollama |
+| ![GET](https://img.shields.io/badge/GET-61affe?style=flat-square) | `/api/busqueda/resumen?q=<pregunta>&proyecto_id=<opcional>` | 200 `{"resumen", "fuentes", "encontrado"}`: párrafo de IA que cita `[1]`…`[n]`, los `n` primeros resultados de la misma búsqueda; `encontrado` es `false` si el modelo dice que no está en los documentos (la página pliega entonces los resultados) (`resumen: null` y `encontrado: false` si no hay resultados, sin llamar al modelo) · mismos 422 · 502/503 si falla Ollama |
 
 **Validaciones de contenido** (ver, ejecutar y el catálogo, cualquier usuario con sesión; crear, editar, borrar y copiar de una plantilla, **403** si no es administrador. Los tipos y sus campos los da `GET /api/tipos-validacion`):
 
@@ -527,7 +536,7 @@ sequenceDiagram
     D-->>A: hash bcrypt
     A->>A: verifica la contraseña
     A-->>F: 200 + cookie HttpOnly
-    F-->>U: «Hola, admin»
+    F-->>U: Pantalla de Proyectos (nombre en el menú de la cuenta)
 ```
 
 </details>
@@ -558,7 +567,7 @@ Por qué así:
 
 - **Quién es administrador** lo dice la columna `usuarios.es_admin` (por defecto `false`; el
   `admin` del seed la tiene a `true`).
-- **Solo el administrador** ve la entrada «Roles» del menú. Esconderla es solo comodidad: quien
+- **Solo el administrador** ve «Roles» en el desplegable de la cuenta (arriba a la derecha). Esconderla es solo comodidad: quien
   protege es la API, que comprueba `es_admin` **en la bbdd en cada petición** y responde 403 si no
   lo es. Así, quitar el permiso a alguien surte efecto en su siguiente petición.
 - **Un usuario puede tener varios roles** (tabla `usuario_roles`).
@@ -590,7 +599,9 @@ Por qué así:
 <details>
 <summary><b>Gestión de proyectos y documentos: cómo funciona y por qué así</b></summary>
 
-- **Solo el administrador**, igual que roles: la API responde 403 a cualquier otro.
+- **Todos los usuarios con sesión ven** proyectos y documentos («Ver», «Descargar»); **solo el
+  administrador** crea, edita, sube y borra. La pantalla esconde esos botones a los demás, pero
+  quien protege es la API (403).
 - **El nombre del proyecto es único sin distinguir mayúsculas** («Web» y «web» chocan). Nombre,
   tipo y descripción se pueden editar; los documentos no: se borran y se suben de nuevo.
 - **Borrar un proyecto borra todos sus documentos** (la bbdd lo hace sola, `ON DELETE CASCADE`).
@@ -603,7 +614,7 @@ Por qué así:
   `ods`, `odp`) y diagramas Visio (`vsdx`, `vsd`). El resto (`html`, `svg`, ejecutables…) se
   rechaza con 415.
 - **«Ver» solo abre en el navegador PDF, imágenes y texto**; lo demás se descarga. Las descargas
-  llevan cabeceras que impiden que un documento ejecute código con la sesión del administrador.
+  llevan cabeceras que impiden que un documento ejecute código con la sesión de quien lo abre.
 - **En un mismo proyecto no puede haber dos documentos con el mismo nombre** (con la extensión y
   sin distinguir mayúsculas): `informe.pdf` e `informe.docx` pueden convivir.
 - **Se pueden arrastrar varios archivos a la vez**: cada uno se sube por separado y muestra su
@@ -654,12 +665,12 @@ Por qué así:
 <summary><b>Estructura del repositorio</b></summary>
 
 ```
-docker-compose.yml        Orquesta db + web + docling + indexador
+docker-compose.yml        Orquesta db + web + docling + indexador (+ prueba, solo con su perfil)
 .env.example              Plantilla de variables
 db/                       Contenedor de base de datos
   Dockerfile              postgres:16 con pgvector + openssh-server
   entrypoint.sh           Arranca sshd y luego el arranque oficial de Postgres
-  init/01_schema.sql      Tablas
+  init/01_schema.sql      Tabla de usuarios (el resto lo crean las migraciones de api/)
   init/02_seed.sh         Usuario admin de la web (contraseña del .env)
 api/                      Backend FastAPI
   app/config.py           Configuración desde variables de entorno
@@ -678,6 +689,7 @@ api/                      Backend FastAPI
   app/routers/validaciones.py  Validaciones de un proyecto y catálogo de tipos
   app/routers/plantillas.py    Plantillas de validaciones y copiarlas a un proyecto
   app/validadores/        Catálogo de tipos de validación (patrón, mínimo, pregunta a la IA)
+  app/resumen.py          Resumen con IA encima de los resultados del buscador
   app/llm.py              Llamada al modelo de lenguaje pidiendo JSON con un esquema fijo
   app/embeddings.py       Vector de la pregunta con bge-m3 en Ollama
   app/documentos.py       Tipos de archivo permitidos y nombres de los documentos
@@ -691,13 +703,15 @@ frontend/                 Frontend React + Vite + TypeScript
                           Proyectos y ProyectoDetalle (gestión de proyectos y documentos)
                           Buscador (buscador de prueba del asistente)
                           Plantillas y PlantillaDetalle (plantillas de validaciones)
-  src/components/         Captcha, Logo y Layout (menú y desplegable de la cuenta)
+  src/components/         Captcha, Logo, Marca (icono y nombre de la app) y Layout (menú y desplegable)
                           ConfirmDialog (aviso antes de borrar) y DropZone (arrastrar archivos)
                           Validaciones y FormularioValidacion (validaciones de un proyecto)
   src/App.tsx             Rutas y control de sesión
 docker/web.Dockerfile     Imagen del contenedor web
 indexador/                Contenedor que indexa los documentos para el asistente (ver su README)
-prueba_docling/           Prueba de extracción con Docling y muestras ficticias
+prueba_docling/           Prueba de extracción con Docling y muestras ficticias (experimento cerrado)
+e2e/                      Tests de punta a punta con Selenium contra la app levantada (ver su README)
+demo/preguntar.py         Script de demostración: pregunta a los documentos y Gemma responde citando
 ```
 
 </details>
@@ -709,14 +723,24 @@ prueba_docling/           Prueba de extracción con Docling y muestras ficticias
 
 ## Desarrollo y tests
 
+Un único entorno de Python para todo el repositorio, en la raíz (`.venv`), con las dependencias de
+la API, el indexador y los tests e2e (`requirements-dev.txt` junta las de cada parte; los
+contenedores siguen usando las suyas). Se crea una vez:
+
+```bash
+python -m venv .venv
+.venv/Scripts/activate        # Windows  (Linux/Mac: source .venv/bin/activate)
+pip install -r requirements-dev.txt
+```
+
+VS Code lo activa solo al abrir un terminal si se elige como intérprete (`Python: Select
+Interpreter` → `.venv`). Los tests de la API no leen el `.env`: dan lo mismo con o sin él.
+
 <details>
 <summary><b>API (FastAPI)</b></summary>
 
 ```bash
 cd api
-python -m venv .venv
-.venv/Scripts/activate        # Windows  (Linux/Mac: source .venv/bin/activate)
-pip install -r requirements-dev.txt
 pytest -q
 ruff check .                  # linter
 ```
@@ -731,9 +755,6 @@ variables de `.env` cargadas y una bbdd accesible).
 
 ```bash
 cd indexador
-python -m venv .venv
-.venv/Scripts/activate        # Windows  (Linux/Mac: source .venv/bin/activate)
-pip install -r requirements-dev.txt
 pytest -q                     # sin servicios reales: Docling, Ollama y la bbdd son dobles
 ```
 
@@ -747,8 +768,18 @@ cd frontend
 npm ci
 npm test
 npm run lint
+npm run build                 # comprueba los tipos y compila
 npm run dev                   # http://localhost:5173, redirige /api a localhost:8000
 ```
+
+</details>
+
+<details>
+<summary><b>Tests de punta a punta (Selenium)</b></summary>
+
+Con la app levantada (`docker compose up -d`) y `ALTCHA_ENABLED=false`, prueban la app real
+desde Chrome: login, proyectos, documentos, usuarios y roles, y (marca `ia`, necesita Ollama)
+indexado, buscador y validaciones. Instrucciones y variables en [`e2e/README.md`](e2e/README.md).
 
 </details>
 
@@ -878,11 +909,3 @@ El navegador sigue con la versión anterior del frontend. Recarga sin caché: `C
 (Mac) o `Ctrl + Shift + R` (Windows/Linux).
 
 </details>
-
-## Equipo
-
-| Persona | Parte |
-|---|---|
-| Sergio Martínez | Contenedor web (API y frontend), gestión de proyectos y documentos, indexado (cola, Docling y LibreOffice), resumen con IA del buscador, tests con Selenium |
-| Mario Costello | Contenedor de base de datos, docker-compose, gestión de roles y de usuarios, indexado (Visio, embeddings, procesado y búsqueda), validaciones de contenido y plantillas, navegación |
-| Rubén Rodriguez | Tutor |

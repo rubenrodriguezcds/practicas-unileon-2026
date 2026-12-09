@@ -45,7 +45,7 @@ menos de 10 s por página y Visio con texto y conexiones (con `visio.py`).
 - Excepciones: `.doc`, `.ppt` y Visio pasan antes por LibreOffice (a PDF), y los `.vsdx` además
   por `visio.py` para no perder las conexiones.
 
-## Decisión propuesta
+## Decisión (aplicada en indexador/)
 
 1. **Docling sí**, como servicio aparte (`docling-serve-cpu`, versión fijada), sin publicar puertos.
 2. Opciones: OCR activado con `ocr_lang=es` y `table_mode=accurate`.

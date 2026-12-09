@@ -4,6 +4,7 @@ Un navegador de verdad abre la app levantada con Docker y recorre los flujos com
 persona: entrar, crear un proyecto, subir un documento, crear usuarios y roles… Comprueban que web,
 API y base de datos encajan. Los tests unitarios (`cd api && pytest -q`, `cd frontend && npm test`)
 prueban cada pieza aislada; estos prueban el conjunto, y por eso **necesitan la app levantada**.
+Hoy son 13 tests: 4 de IA (`-m ia`, necesitan Ollama) y 9 sin IA (2 de ellos, la limpieza, sin navegador).
 
 ## Qué hay
 
@@ -22,10 +23,11 @@ prueban cada pieza aislada; estos prueban el conjunto, y por eso **necesitan la 
 
 Hace falta Chrome instalado. Selenium descarga solo el `chromedriver` que toca.
 
+Las dependencias están en el entorno único de la raíz (`.venv`, ver «Desarrollo y tests» en el
+README); con él activado:
+
 ```bash
 cd e2e
-python -m venv .venv
-.venv/Scripts/pip install -r requirements.txt      # en Linux/macOS: .venv/bin/pip
 ```
 
 La app, con el captcha desactivado (un test no puede resolverlo):
@@ -41,20 +43,20 @@ Si algo de esto falta, los tests paran al empezar y dicen qué arreglar.
 
 ```bash
 cd e2e
-.venv/Scripts/python -m pytest              # con el navegador a la vista
-.venv/Scripts/python -m pytest -k login     # solo los que tengan «login» en el nombre
-E2E_HEADLESS=1 .venv/Scripts/python -m pytest   # sin ventana (más rápido)
+pytest              # con el navegador a la vista
+pytest -k login     # solo los que tengan «login» en el nombre
+E2E_HEADLESS=1 pytest   # sin ventana (más rápido)
 ```
 
 Los de IA (`test_ia.py`) necesitan el túnel a Ollama abierto y tardan unos 2 minutos; si Ollama no
 responde, se saltan con un aviso:
 
 ```bash
-.venv/Scripts/python -m pytest -m "not ia"   # todo menos la IA (rápido, sin túnel)
-.venv/Scripts/python -m pytest -m ia         # solo la IA
+pytest -m "not ia"   # todo menos la IA (rápido, sin túnel)
+pytest -m ia         # solo la IA
 ```
 
-En PowerShell, la variable va antes: `$env:E2E_HEADLESS="1"; .venv/Scripts/python -m pytest`.
+En PowerShell, la variable va antes: `$env:E2E_HEADLESS="1"; pytest`.
 
 | Variable | Por defecto | Para qué |
 |---|---|---|

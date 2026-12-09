@@ -41,7 +41,7 @@ indexador:  1. cola.coger              coge un pendiente (FOR UPDATE SKIP LOCKED
 
 | Fichero | Para qué |
 |---|---|
-| `config.py` | Lee y valida el entorno (`POSTGRES_*`, `DB_HOST`, `DOCLING_URL`, `OLLAMA_URL`, `EMBEDDINGS_MODELO`) |
+| `config.py` | Lee y valida el entorno (`POSTGRES_*`, `DB_HOST`, `DB_PORT`, `DOCLING_URL`, `OLLAMA_URL`, `EMBEDDINGS_MODELO` y, opcionales, `INDEXADOR_MAX_INTENTOS` (3), `INDEXADOR_COLGADO_MIN` (30) e `INDEXADOR_ESPERA_S` (5)) |
 | `cola.py` | Coger el siguiente documento y apuntar «hecho» o «error» |
 | `convertir.py` | Camino de cada tipo y conversión con LibreOffice |
 | `docling_cliente.py` | Llamada a Docling; define `Trozo` y `Resultado` |
@@ -75,9 +75,7 @@ docker compose logs -f indexador          # qué documento procesa y cuánto tar
 
 ```bash
 cd indexador
-python -m venv .venv
-.venv/Scripts/pip install -r requirements-dev.txt     # en Linux/macOS: .venv/bin/pip
-.venv/Scripts/python -m pytest -q
+pytest -q     # con el entorno único de la raíz activado (.venv, ver el README)
 ```
 
 Los tests no usan servicios reales: Docling se simula con `httpx.MockTransport` y LibreOffice

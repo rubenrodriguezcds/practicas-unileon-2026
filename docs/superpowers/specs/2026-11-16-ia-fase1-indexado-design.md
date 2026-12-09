@@ -1,8 +1,16 @@
 # Asistente IA, fase 1: leer e indexar los documentos — diseño (BORRADOR)
 
-> **Borrador para revisar en equipo.** Sale de la propuesta de IA (v2) y de la prueba de Docling
+> **Borrador.** Sale de la prueba de Docling
 > (`prueba_docling/INFORME.md`, rama `prueba/extraccion-docling`). La fase 2 (el chat que
 > pregunta y responde citando) va en otra spec.
+
+> **Nota (estado actual):** los embeddings no usan OpenAI. Se calculan con **bge-m3 en Ollama**
+> (variables `OLLAMA_URL` y `EMBEDDINGS_MODELO`), 1024 dimensiones, sin clave ni API externa; no
+> existe `OPENAI_API_KEY`. Si Docling u Ollama no responden, el documento queda en «error» con el
+> motivo (visible en la ficha) y se reintenta tras 1 y 2 minutos; tras 3 fallos se queda en
+> «error». El buscador y la ficha del proyecto los ve cualquier usuario con sesión, y encima de los
+> resultados un resumen con IA (`gemma4:e2b` en Ollama, `CHAT_MODELO`) responde citando los trozos.
+> Detalle actual: `indexador/README.md` y el README.
 
 ## Qué se quiere
 
@@ -30,7 +38,7 @@ documentos ──► indexador (contenedor nuevo, en segundo plano)
                  2. si hace falta, LibreOffice lo convierte a PDF
                  3. Docling: JSON del documento + trozos (texto, sección, páginas)
                  4. Visio .vsdx: además, texto de las formas y conexiones con `vsdx`
-                 5. embeddings de los trozos (API de OpenAI)
+                 5. embeddings de los trozos (bge-m3 en Ollama)
                  6. guarda JSON y trozos; estado «hecho» (o «error» con el motivo)
 ```
 
