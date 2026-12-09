@@ -22,12 +22,12 @@ Thumbs.db
 .venv/
 __pycache__/
 .pytest_cache/
+.ruff_cache/
 node_modules/
 dist/
 
 # Prueba de extracción con Docling: las salidas se regeneran con los scripts
 prueba_docling/salidas/
 
-# Tests de punta a punta (e2e/): entorno y capturas de los fallos
-e2e/.venv/
+# Tests de punta a punta (e2e/): capturas de los fallos
 e2e/capturas/

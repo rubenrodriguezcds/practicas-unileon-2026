@@ -75,9 +75,7 @@ docker compose logs -f indexador          # qué documento procesa y cuánto tar
 
 ```bash
 cd indexador
-python -m venv .venv
-.venv/Scripts/pip install -r requirements-dev.txt     # en Linux/macOS: .venv/bin/pip
-.venv/Scripts/python -m pytest -q
+pytest -q     # con el entorno único de la raíz activado (.venv, ver el README)
 ```
 
 Los tests no usan servicios reales: Docling se simula con `httpx.MockTransport` y LibreOffice

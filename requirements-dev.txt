@@ -1,0 +1,7 @@
+# Entorno de Python único para todo el repositorio (tests y herramientas en local).
+# Junta las dependencias de cada parte; los contenedores siguen usando las suyas.
+#   python -m venv .venv
+#   .venv/Scripts/pip install -r requirements-dev.txt     (Linux/macOS: .venv/bin/pip)
+-r api/requirements-dev.txt
+-r indexador/requirements-dev.txt
+-r e2e/requirements.txt

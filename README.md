@@ -498,14 +498,24 @@ demo/preguntar.py         Script de demostración: pregunta a los documentos y G
 
 ## Desarrollo y tests
 
+Un único entorno de Python para todo el repositorio, en la raíz (`.venv`), con las dependencias de
+la API, el indexador y los tests e2e (`requirements-dev.txt` junta las de cada parte; los
+contenedores siguen usando las suyas). Se crea una vez:
+
+```bash
+python -m venv .venv
+.venv/Scripts/activate        # Windows  (Linux/Mac: source .venv/bin/activate)
+pip install -r requirements-dev.txt
+```
+
+VS Code lo activa solo al abrir un terminal si se elige como intérprete (`Python: Select
+Interpreter` → `.venv`). Los tests de la API no leen el `.env`: dan lo mismo con o sin él.
+
 <details>
 <summary><b>API (FastAPI)</b></summary>
 
 ```bash
 cd api
-python -m venv .venv
-.venv/Scripts/activate        # Windows  (Linux/Mac: source .venv/bin/activate)
-pip install -r requirements-dev.txt
 pytest -q
 ruff check .                  # linter
 ```
@@ -520,9 +530,6 @@ variables de `.env` cargadas y una bbdd accesible).
 
 ```bash
 cd indexador
-python -m venv .venv
-.venv/Scripts/activate        # Windows  (Linux/Mac: source .venv/bin/activate)
-pip install -r requirements-dev.txt
 pytest -q                     # sin servicios reales: Docling, Ollama y la bbdd son dobles
 ```
 
