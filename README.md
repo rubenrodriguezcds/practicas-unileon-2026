@@ -12,7 +12,7 @@
 ![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 
-[Arquitectura](#arquitectura) · [Puesta en marcha](#puesta-en-marcha) · [Uso](#uso) · [API](#api) · [Cómo funciona](#cómo-funciona-por-dentro) · [Desarrollo](#desarrollo-y-tests) · [Problemas](#problemas-frecuentes)
+[Arquitectura](#arquitectura) · [Puesta en marcha](#puesta-en-marcha) · [Uso](#uso) · [Servidor](#despliegue-en-el-servidor) · [API](#api) · [Cómo funciona](#cómo-funciona-por-dentro) · [Desarrollo](#desarrollo-y-tests) · [Problemas](#problemas-frecuentes)
 
 </div>
 
@@ -99,7 +99,8 @@ flowchart LR
 
 Ollama (embeddings con `bge-m3`) **no** es un contenedor del proyecto: está en el servidor de la
 universidad. En desarrollo, `indexador` y `web` llegan a él por un túnel SSH abierto en el
-ordenador (ver «Asistente IA» en [Uso](#uso)).
+ordenador (ver «Asistente IA» en [Uso](#uso)); en el servidor, directamente (ver
+[Despliegue en el servidor](#despliegue-en-el-servidor)).
 
 > [!IMPORTANT]
 > Ningún otro puerto queda expuesto. La web llega a la bbdd por la **red interna** de Docker
@@ -139,7 +140,7 @@ docker compose ps             # db (healthy) y web (Up)
 | `DOCUMENTO_MAX_MB` | Tamaño máximo de cada documento adjunto a un proyecto, en MB. Por defecto `50` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Servidor de correo para el reseteo. **Vacío = modo log** (ver aviso abajo) |
 | `SMTP_TLS` | `starttls` (puerto 587, Brevo y Gmail; por defecto), `ssl` (465) o `none` |
-| `OLLAMA_URL` | Dónde está Ollama (embeddings del asistente). En desarrollo, el túnel SSH al servidor: `http://host.docker.internal:11435` (por defecto); con Ollama en la misma máquina que Docker, `http://host.docker.internal:11434` (`localhost` no sirve: dentro de un contenedor es el propio contenedor; ver [INSTALACION.md](INSTALACION.md)) |
+| `OLLAMA_URL` | Dónde está Ollama (embeddings del asistente). En desarrollo, el túnel SSH al servidor: `http://host.docker.internal:11435` (por defecto); con Ollama en la misma máquina que Docker, como en el servidor, `http://host.docker.internal:11434` (`localhost` no sirve: dentro de un contenedor es el propio contenedor; ver [INSTALACION.md](INSTALACION.md) y [Despliegue](#despliegue-en-el-servidor)) |
 | `EMBEDDINGS_MODELO` | Modelo de embeddings en Ollama. Por defecto `bge-m3` (1024 dimensiones, el tamaño de la tabla) |
 | `CHAT_MODELO` | Modelo de chat en Ollama para el resumen con IA del buscador y las validaciones con IA. Por defecto `gemma4:e2b` |
 | `VALIDACION_UMBRAL` | Parecido mínimo (0-1) para que un trozo se le pase a la IA en una validación de tipo pregunta. Por defecto `0.35` (bajo a propósito: solo descarta lo claramente ajeno) |
@@ -199,7 +200,230 @@ python -c "import secrets;print(secrets.token_hex(32))"
 > ```
 >
 > Sin él, los documentos quedan en «Error: Ollama no responde…» (se reintentan solos al abrirlo)
-> y el buscador responde 503.
+> y el buscador responde 503. `172.17.0.1` (y no `localhost`) porque en el servidor Ollama escucha
+> en la red de Docker, para que lleguen también los contenedores de la app desplegada (ver
+> [Despliegue en el servidor](#despliegue-en-el-servidor)). `ServerAliveInterval` evita que la
+> conexión se corte sola.
+
+## Despliegue en el servidor
+
+La app también está instalada en el servidor de la universidad (máquina virtual con Ubuntu 26.04,
+8 núcleos y 15 GB de RAM, sin GPU, accesible solo con la VPN). Es **el mismo `docker compose`**
+que en desarrollo; solo cambian el `.env` y un fichero de compose propio del servidor. Ollama
+corre en la misma máquina como servicio del sistema (`systemd`), fuera de Docker.
+
+```mermaid
+flowchart LR
+    pc(["Tu ordenador<br/>(navegador)"]) -->|"VPN · http :80<br/>o túnel SSH :8080"| web
+    subgraph srv["Servidor (Ubuntu 26.04)"]
+        subgraph dk["docker compose"]
+            web["web :80"] --> db[("db")]
+            idx["indexador"] --> db
+            idx --> doc["docling"]
+        end
+        oll(["Ollama · 172.17.0.1:11434<br/>bge-m3 · gemma4:e2b"])
+        web -->|host.docker.internal| oll
+        idx -->|host.docker.internal| oll
+    end
+```
+
+> [!NOTE]
+> En los comandos, `<usuario>@<ip del servidor>` son los datos de acceso que da el tutor; no se
+> escriben en el repositorio.
+
+### Usarla
+
+Con la VPN conectada, abre **`http://<ip del servidor>/login`** en el navegador. Otra opción, que
+cifra el tráfico (la web es HTTP), es un túnel SSH:
+
+```bash
+ssh -N -o ServerAliveInterval=15 -L 8080:localhost:80 <usuario>@<ip del servidor>
+```
+
+y abrir **http://localhost:8080/login**. Los dos túneles (Ollama para la app de tu ordenador y la web
+del servidor) caben en un solo comando con dos `-L`. Cada instalación tiene **su propia base de
+datos**: lo que subas en una no aparece en la otra.
+
+### Instalación desde cero
+
+Todos los comandos se ejecutan en el servidor (`ssh <usuario>@<ip del servidor>`). El usuario
+necesita `sudo`. Es el caso concreto de nuestro servidor; la guía general, para cualquier
+máquina, es [INSTALACION.md](INSTALACION.md).
+
+<details>
+<summary><b>1. Comprobar la máquina</b> (solo mira, no cambia nada)</summary>
+
+```bash
+lsb_release -ds; nproc; free -h; df -h /     # sistema, núcleos, RAM y disco
+id                                            # ¿está en el grupo sudo?
+ss -tlnp | grep -E ':(22|80|1521|11434)\b'    # puertos ocupados
+systemctl status ollama --no-pager; ollama list
+```
+
+Lo que se encontró: el `22` es del SSH del propio servidor (por eso el SSH del contenedor `db` va
+en otro puerto, paso 5), el `80` y el `1521` estaban libres y Ollama escuchaba solo en `127.0.0.1`
+(paso 4).
+
+</details>
+
+<details>
+<summary><b>2. Instalar Docker y git</b></summary>
+
+```bash
+sudo apt-get update
+sudo apt-get install -y docker.io docker-compose-v2 docker-buildx git
+sudo systemctl enable --now docker       # arranca ahora y en cada encendido
+sudo usermod -aG docker $USER            # usar docker sin sudo
+exit                                     # y volver a entrar por ssh: los grupos se leen al iniciar sesión
+docker run --rm hello-world              # debe decir «Hello from Docker!»
+```
+
+- Paquetes de Ubuntu y no los del repositorio de Docker, que puede no tener aún Ubuntu 26.04.
+  Probado con Docker 29.1, Compose 2.40 y git 2.53.
+- `git` solo descarga: el repositorio es público y no hace falta cuenta.
+- Estar en el grupo `docker` equivale a ser administrador de la máquina (aceptable en un servidor
+  de pruebas).
+
+</details>
+
+<details>
+<summary><b>3. Bajar el código y crear el <code>.env</code></b></summary>
+
+```bash
+cd ~
+git clone https://github.com/rubenrodriguezcds/practicas-unileon-2026.git
+cd practicas-unileon-2026
+cp .env.example .env
+for v in POSTGRES_PASSWORD SSH_PASSWORD APP_ADMIN_PASSWORD; do echo "$v=$(openssl rand -hex 16)"; done
+for v in APP_SECRET ALTCHA_HMAC_KEY; do echo "$v=$(openssl rand -hex 32)"; done
+nano .env
+```
+
+Los `openssl` imprimen secretos aleatorios (en hexadecimal: sin `$`, `#` ni comillas, que darían
+problemas en el `.env`). Cambia en el `.env`:
+
+| Variable | Valor en el servidor |
+|---|---|
+| `POSTGRES_PASSWORD`, `SSH_PASSWORD`, `APP_ADMIN_PASSWORD`, `APP_SECRET`, `ALTCHA_HMAC_KEY` | Los generados (distintos de los de desarrollo) |
+| `APP_ADMIN_EMAIL` | El correo de quien administre la app (le llega el reseteo de contraseña del `admin`) |
+| `SMTP_*` | Los del servidor de correo (Brevo). Sin correo no se pueden crear usuarios |
+| `OLLAMA_URL` | `http://host.docker.internal:11434`: Ollama está en la misma máquina (sin túnel). `localhost` **no** sirve: dentro de un contenedor es el propio contenedor |
+| `ALTCHA_ENABLED` | `true` (como viene) |
+
+Comprueba: `grep -c cambia-esto .env` debe dar `0`.
+
+</details>
+
+<details>
+<summary><b>4. Que los contenedores lleguen a Ollama</b></summary>
+
+Ollama escuchaba solo en `127.0.0.1` («solo desde el propio servidor») y los contenedores, que
+tienen su propia red, no lo alcanzan. Se le hace escuchar en `172.17.0.1`, la dirección del
+servidor en la red de Docker (`ip -4 addr show docker0`), que es a donde apunta
+`host.docker.internal` desde los contenedores. Así no queda expuesto a la red de la universidad
+(Ollama no tiene contraseña).
+
+```bash
+sudo mkdir -p /etc/systemd/system/ollama.service.d
+sudo tee /etc/systemd/system/ollama.service.d/escuchar.conf <<'EOF'
+[Service]
+Environment="OLLAMA_HOST=172.17.0.1:11434"
+EOF
+cat /etc/systemd/system/ollama.service.d/escuchar.conf   # deben salir las dos líneas
+sudo systemctl daemon-reload
+sudo systemctl restart ollama
+curl -s 172.17.0.1:11434/api/version                      # debe dar la versión
+```
+
+- Desde entonces, en el servidor: `OLLAMA_HOST=172.17.0.1:11434 ollama list`, y el túnel de
+  desarrollo apunta a `172.17.0.1:11434` (ver [Uso](#uso)).
+- Si Ollama arranca antes que Docker tras un reinicio, la dirección aún no existe: su servicio
+  tiene `Restart=always` y lo reintenta hasta que Docker la crea.
+- Deshacer: `sudo rm` del fichero, `daemon-reload` y `restart ollama`.
+
+</details>
+
+<details>
+<summary><b>5. Puertos y reinicios: <code>docker-compose.override.yml</code></b></summary>
+
+`docker-compose.yml` publica el SSH del contenedor `db` en el `22`, que en el servidor ya usa su
+propio SSH. En vez de tocar ese fichero (daría conflictos en cada `git pull`), se crea un
+`docker-compose.override.yml`, que `docker compose` lee y mezcla solo:
+
+```bash
+cat > docker-compose.override.yml <<'EOF'
+services:
+  db:
+    restart: unless-stopped
+    ports: !override
+      - "1521:5432"
+      - "2222:22"
+  web:
+    restart: unless-stopped
+EOF
+echo docker-compose.override.yml >> .git/info/exclude     # que git lo ignore solo en el servidor
+docker compose config | grep -E "published|target"       # no debe quedar ningún published "22"
+```
+
+- `!override` sustituye la lista de puertos en vez de sumarse (Compose 2.24 o superior).
+- `restart: unless-stopped`: `db` y `web` vuelven solos si se reinicia el servidor (`docling` e
+  `indexador` ya lo tienen).
+- Para que Postgres y el SSH de `db` no queden abiertos a la red (no hace falta: se llega por
+  túnel), se pueden publicar solo en local: `"127.0.0.1:1521:5432"` y `"127.0.0.1:2222:22"`.
+
+</details>
+
+<details>
+<summary><b>6. Arrancar y comprobar</b></summary>
+
+```bash
+docker compose up -d --build       # la primera vez tarda: la imagen de Docling pesa varios GB
+docker compose ps                  # db y docling «healthy»; web e indexador «Up»
+curl -s localhost/api/health       # {"status":"ok"}
+curl -s localhost/api/captcha/estado   # {"activo":true}
+docker compose exec web python -c "import os,urllib.request;print(urllib.request.urlopen(os.environ['OLLAMA_URL']+'/api/version').read())"
+```
+
+El último comprueba que **desde dentro de un contenedor** se llega a Ollama (si falla, revisa el
+paso 4). Después entra como `admin` con el `APP_ADMIN_PASSWORD` del `.env` y cambia su email en
+Usuarios si hace falta.
+
+</details>
+
+Comprobado el 4-12-2026, desde un ordenador por el túnel y con el captcha activo: login, crear un
+proyecto, subir un `.docx` (indexado en ~20 s), buscador con resumen de la IA (~50 s) y
+validaciones de patrón y de IA (~15 s cada una).
+
+### Mantenimiento
+
+| Qué | Cómo (en el servidor, en `~/practicas-unileon-2026`) |
+|---|---|
+| Actualizar a lo último de `main` | `git pull && docker compose up -d --build`. Las migraciones de la bbdd se aplican solas al arrancar la API. Si llegan variables nuevas, añádelas al `.env` (compáralo con `.env.example`) |
+| Ver el estado | `docker compose ps` · `docker stats --no-stream` (RAM y CPU) |
+| Ver los logs | `docker compose logs -f web` (o `indexador`, `db`, `docling`) |
+| Parar sin borrar nada | `docker compose stop`. **Ojo:** así queda parada hasta un `docker compose up -d`; ni siquiera vuelve al reiniciar el servidor |
+| Volver a arrancar | `docker compose up -d` |
+| Copia de seguridad (incluye documentos y vectores) | `mkdir -p ~/backups && docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > ~/backups/gestor-$(date +%F).dump` |
+| Traer la copia a tu ordenador | `scp <usuario>@<ip del servidor>:~/backups/gestor-<fecha>.dump .` |
+
+> [!CAUTION]
+> **Nunca `docker compose down -v` en el servidor:** la `-v` borra la base de datos con todos los
+> proyectos y documentos. `APP_ADMIN_PASSWORD` solo se aplica al crear la bbdd; con datos, la
+> contraseña del `admin` se cambia con «¿Olvidaste tu contraseña?».
+
+Los tests de Selenium se pueden lanzar contra el servidor desde un ordenador, por el túnel del
+8080 (`E2E_URL=http://localhost:8080` y `E2E_PASSWORD`), pero necesitan el captcha apagado en el
+servidor (`ALTCHA_ENABLED=false` y `docker compose up -d web`) y borran todo lo que empiece por
+`e2e-`: hazlo cuando no lo esté usando nadie y vuelve a encender el captcha al terminar.
+
+| Síntoma | Causa y arreglo |
+|---|---|
+| La web no abre (conexión rechazada) | La app está parada: `docker compose ps -a` muestra los contenedores en `Exited`. Arráncala con `docker compose up -d` |
+| `permission denied … docker.sock` | La sesión no tiene el grupo `docker`: sal y vuelve a entrar por SSH |
+| `db` no arranca: `address already in use` en el 22 | Falta el `docker-compose.override.yml` (paso 5) |
+| Indexado en «Error: Ollama no responde» o buscador con 502/503 | Los contenedores no llegan a Ollama: paso 4 y la comprobación del paso 6 |
+| En tu ordenador falla la IA con el túnel abierto (`curl localhost:11435/api/version` corta la conexión) | El túnel apunta a `localhost:11434`: cámbialo a `172.17.0.1:11434` |
+| Crear un usuario da 502 | Falla el correo: revisa `SMTP_*` y `docker compose logs --tail 50 web`. Que el servidor sale al 587: `timeout 5 bash -c '</dev/tcp/smtp-relay.brevo.com/587' && echo ok` |
 
 ## API
 
@@ -563,7 +787,8 @@ indexado, buscador y validaciones. Instrucciones y variables en [`e2e/README.md`
 <details>
 <summary><b>Los documentos se quedan en «Error: Ollama no responde…» o el buscador da 503</b></summary>
 
-El túnel SSH al servidor está cerrado (o la VPN desconectada). Ábrelo (ver «Asistente IA» en
+El túnel SSH al servidor está cerrado (o la VPN desconectada), o es el antiguo que apuntaba a
+`localhost:11434` (ahora es `172.17.0.1:11434`). Ábrelo (ver «Asistente IA» en
 [Uso](#uso)) y comprueba que responde: `curl http://localhost:11435/api/version`. Los documentos
 se reintentan solos (tras 1 y 2 minutos); los que ya agotaron sus 3 intentos se vuelven a poner
 en cola con:
