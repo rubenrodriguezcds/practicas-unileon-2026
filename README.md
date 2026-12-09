@@ -214,7 +214,7 @@ corre en la misma máquina como servicio del sistema (`systemd`), fuera de Docke
 
 ```mermaid
 flowchart LR
-    pc(["Tu ordenador<br/>(navegador)"]) -->|"VPN · http :80<br/>o túnel SSH :8080"| web
+    pc(["Tu ordenador<br/>(navegador)"]) -->|"VPN + túnel SSH :8080"| web
     subgraph srv["Servidor (Ubuntu 26.04)"]
         subgraph dk["docker compose"]
             web["web :80"] --> db[("db")]
@@ -233,8 +233,9 @@ flowchart LR
 
 ### Usarla
 
-Con la VPN conectada, abre **`http://<ip del servidor>/login`** en el navegador. Otra opción, que
-cifra el tráfico (la web es HTTP), es un túnel SSH:
+Con la VPN conectada, se entra por un túnel SSH. Abrir directamente `http://<ip del servidor>/login`
+**no sirve**: la página carga, pero el captcha da «Falló la verificación», porque necesita un
+contexto seguro del navegador (HTTPS o `localhost`). El túnel, además, cifra el tráfico:
 
 ```bash
 ssh -N -o ServerAliveInterval=15 -L 8080:localhost:80 <usuario>@<ip del servidor>
