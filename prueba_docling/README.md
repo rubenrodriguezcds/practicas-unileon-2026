@@ -1,5 +1,10 @@
 # Prueba de extracción con Docling
 
+> **Experimento cerrado: no forma parte de la app en ejecución.** Sirvió para decidir cómo leer los
+> documentos; lo decidido se implementó en [`indexador/`](../indexador/README.md). La carpeta se
+> conserva como evidencia y para repetir la prueba. El servicio `prueba` solo arranca con
+> `docker compose run`; `docling` sí lo usa la app.
+
 Prueba de concepto para decidir si Docling extrae bien el texto de los documentos de los proyectos
 (PDF, Word, PowerPoint, Excel y Visio). Va en el `docker-compose.yml` de la raíz, junto a la
 app (servicios `docling` y `prueba`). No necesita API keys. Los resultados y la conclusión
@@ -26,9 +31,10 @@ Requisitos: Docker con unos 6 GB de memoria y unos 8 GB de disco (la imagen de D
 docker compose up -d     # app + Docling; Docling tarda ~1 min en estar listo
 ```
 
-- **Interfaz web de Docling**: <http://localhost:5001/ui>. Se arrastra un documento, se pulsa
-  *Convert* y se ven el resultado y las salidas (Markdown, JSON, trozos). El puerto se publica
-  solo en `127.0.0.1` (no se ve desde la red), como excepción de esta rama de pruebas.
+- **Interfaz web de Docling** (opcional): el compose no publica ningún puerto de `docling`. Para
+  verla, publica el 5001 solo en local con un `docker-compose.override.yml` no versionado
+  (`ports: ["127.0.0.1:5001:5001"]` en el servicio `docling`) y abre <http://localhost:5001/ui>.
+  Los scripts de abajo no la necesitan.
 - **Scripts** (el servicio `prueba` tiene perfil propio: `up` no lo arranca, se usa con `run`):
 
 ```bash

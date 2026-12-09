@@ -80,11 +80,14 @@ API: sobrevive a reinicios y vale aunque haya varias copias de la API.
 | `POST /api/auth/login` | `username`, `password`, `altcha` | 200 / 400 captcha / 401 / 503 |
 | `POST /api/auth/reset` | `username`, `altcha` | 202 mensaje genérico / 400 captcha / 429 |
 
-- **Captcha** (`app/captcha.py`): `create_challenge` con `ALTCHA_HMAC_KEY` y caducidad de 5 min;
+- **Captcha** (`app/captcha.py`): `new_challenge` (envuelve `altcha.create_challenge`) con `ALTCHA_HMAC_KEY` y caducidad de 5 min;
   la verificación comprueba la firma y la caducidad, y luego inserta la firma del reto en
   `captchas_usados` (`ON CONFLICT DO NOTHING`): si no se inserta, es un reenvío y se rechaza.
   En cada inserción se borran los caducados. Error: 400 «Verificación anti-bot no válida».
   Con `ALTCHA_ENABLED=false` no se verifica y la API lo avisa en el log al arrancar.
+  - **Nota (estado actual):** existe además `GET /api/captcha/estado` → `{"activo"}`. Login y
+    reseteo lo consultan al montarse y, si el captcha está desactivado, no muestran el widget ni
+    lo exigen para enviar (`captchaActivo()` en `frontend/src/api/client.ts`).
 - **Login**: comprueba captcha → contraseña actual (si vale, borra la pendiente) → si no, la
   pendiente no caducada (si vale, la promueve). Mismo 401 que antes en cualquier otro caso.
 - **Reseteo**, en este orden:
@@ -155,7 +158,7 @@ resolviendo el reto con la propia librería):
 
 **Vitest**:
 
-- El logo aparece en login y en reseteo, y no en home.
+- El logo aparece en login y en reseteo, y no en las pantallas con sesión (Layout).
 - «¿Olvidaste tu contraseña?» navega a `/reset-password`.
 - El login envía el payload del captcha; tras un fallo se pide un reto nuevo (el widget se
   vuelve a montar).

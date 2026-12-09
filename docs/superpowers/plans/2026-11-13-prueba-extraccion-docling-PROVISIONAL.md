@@ -104,5 +104,5 @@ Responder con datos, sobre documentos reales:
 - De dónde salen las muestras y si pueden ser documentos reales de HPE (se quedan en local).
 - Si se quiere ver la interfaz web de Docling (`/ui`): exigiría publicar el puerto 5001 solo en
   `127.0.0.1` durante la prueba, una excepción a la regla de puertos.
-- Si los ficheros de la prueba (sin muestras ni salidas) se suben a la rama para que el compañero
+- Si los ficheros de la prueba (sin muestras ni salidas) se suben a la rama para que el resto del equipo
   pueda repetirla.

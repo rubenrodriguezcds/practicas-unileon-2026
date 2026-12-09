@@ -1,7 +1,5 @@
 # Tests de punta a punta con Selenium — plan de implementación
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Una carpeta `e2e/` con tests de Selenium que recorren login, proyectos, documentos, usuarios y roles en la app real, más el cambio previo para que `ALTCHA_ENABLED=false` valga también en la web.
 
 **Architecture:** Tests en Python con pytest en el PC del desarrollador, usando su Chrome (visible o headless) contra la app de Docker en `http://localhost`. `conftest.py` concentra el navegador, el login, las esperas, las capturas de fallo y la limpieza por la API de todo lo que empiece por `e2e-`.
@@ -9,6 +7,9 @@
 **Tech Stack:** Python 3.12, selenium 4.27.1, pytest, httpx 0.28.1; FastAPI y React (cambio del captcha).
 
 **Spec:** `docs/superpowers/specs/2026-12-01-tests-e2e-selenium-design.md`
+
+> **Nota (estado actual):** plan ejecutado; las ayudas acabaron en `e2e/utilidades.py` y se añadió
+> `test_ia.py` (marca `ia`).
 
 **Rama:** `feature/selenium-ids` (ya tiene los `id` de la interfaz).
 

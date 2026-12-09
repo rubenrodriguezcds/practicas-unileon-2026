@@ -1,14 +1,16 @@
 # Gestión de proyectos y documentos (issue #7) — Plan de implementación
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Que el administrador cree, liste y borre proyectos, y suba (arrastrando, varios a la vez), vea, descargue y borre sus documentos adjuntos.
 
 **Architecture:** Migración `004` con `proyectos` y `documentos` (BYTEA, `ON DELETE CASCADE`). Router `proyectos.py` con dos `APIRouter` protegidos por `require_admin`; las reglas de tipos y nombres de archivo en `documentos.py`; el SQL en `db.py`. Frontend: dos páginas (`/proyectos`, `/proyectos/:id`) y dos componentes reutilizables (`ConfirmDialog`, `DropZone`).
 
 **Tech Stack:** FastAPI + psycopg 3 + Postgres 16 · `python-multipart` (nuevo) · React 19 + Vite + TS · pytest · Vitest + Testing Library.
 
-**Spec:** `docs/superpowers/specs/2026-11-10-gestion-proyectos-design.md` (decisiones en `GUIA_ISSUE_7.md`).
+**Spec:** `docs/superpowers/specs/2026-11-10-gestion-proyectos-design.md`.
+
+> **Nota (estado actual):** este plan describe la primera versión, solo para el administrador. Hoy
+> cualquier usuario con sesión ve proyectos y documentos, y solo crear, editar, subir y borrar piden
+> administrador (ver la cabecera de `api/app/routers/proyectos.py`).
 
 ## Global Constraints
 
@@ -19,7 +21,7 @@
 - `DOCUMENTO_MAX_MB` = 50 por defecto. Mensajes exactos: «Ya existe un proyecto con ese nombre», «Ya existe un documento con ese nombre en el proyecto», «El proyecto no existe», «El documento no existe», «Tipo de archivo no permitido», «El archivo pasa de 50 MB» (con el valor configurado), «El archivo está vacío».
 - Nombres únicos sin distinguir mayúsculas: proyecto (global) y documento (por proyecto, extensión incluida).
 - Cabeceras de toda descarga: `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`, y `Content-Security-Policy: sandbox` salvo en PDF (corregido tras la revisión: el visor de Chrome no pinta PDF con sandbox).
-- Cada fichero nuevo con cabecera (para qué, por qué, quién lo usa); comentarios del porqué; nada de «lo pidió X».
+- Cada fichero nuevo con cabecera (para qué, por qué, quién lo usa); comentarios del porqué técnico.
 - Ningún test toca una bbdd real (FakeDB). TDD: test primero, verlo fallar, código, verlo pasar.
 - Sin commits sin OK del usuario: el paso «Commit» de cada tarea es **dejar preparado el mensaje** (`feat: … (Refs #7)`); los commits se hacen al final con su OK.
 
@@ -176,7 +178,7 @@
 
 - [ ] **Step 1: Tests** (`vi.mock('../api/client')`, `MemoryRouter`; detalle con `<Routes><Route path="/proyectos/:id" …/></Routes>` e `initialEntries={['/proyectos/1']}`):
   - Proyectos: lista nombre (enlace a `/proyectos/{id}`), tipo (`—` si null) y nº de documentos; sin proyectos → «Todavía no hay proyectos»; crear llama a `createProject` y recarga; 409 se muestra en `role="alert"`; «Borrar» abre el modal con el texto «Se borrarán también sus 3 documentos»; confirmar → `deleteProject(id)` y recarga; cancelar → no llama.
-  - Detalle: muestra nombre, tipo y descripción; tabla de documentos con tamaño legible (`2048` → `2 KB`); «Ver» solo en los `visible` (enlace a `documentUrl(id, true)`, `target="_blank"`); «Descargar» con atributo `download`; borrar documento con modal → `deleteDocument`.
+  - Detalle: muestra nombre, tipo y descripción; tabla de documentos con tamaño legible (`2048` → `2 KB`); «Ver» solo en los `visible` (enlace a `documentUrl(id, true)`, `target="_blank"`); «Descargar» como enlace normal, sin `download`, para que una sesión caducada lleve al login; borrar documento con modal → `deleteDocument`.
   - Subida: soltar `a.pdf` y `b.pdf` → `uploadDocument` dos veces y cada fila de estado termina en «Subido»; si `b.pdf` falla con `ApiError(409, 'Ya existe…')`, `a.pdf` queda «Subido» y `b.pdf` muestra el mensaje; un `File` de 51 MB (usar `Object.defineProperty(file, 'size', { value: 51 * 1024 * 1024 })`) → «El archivo pasa de 50 MB» sin llamar a `uploadDocument`; `ApiError(404, 'El proyecto no existe')` se muestra en su fila; `ApiError(422, 'El archivo está vacío')` también. Tras subir, vuelve a pedir `getProject`.
   - `pages.test.tsx`: admin ve «Proyectos» en el menú, un usuario normal no; `/proyectos` sin admin redirige a la home.
 - [ ] **Step 2:** `npm test` → FAIL.
@@ -187,7 +189,7 @@
 ### Task 7: Documentación y prueba de extremo a extremo
 
 **Files:**
-- Modify: `README.md` (variables, uso, API, «Cómo funciona», estructura), `.env.example` (`DOCUMENTO_MAX_MB=50` comentado), `GUIA_ISSUE_7.md` (apartados de cómo funciona, local)
+- Modify: `README.md` (variables, uso, API, «Cómo funciona», estructura), `.env.example` (`DOCUMENTO_MAX_MB=50` comentado)
 
 - [ ] **Step 1:** README y `.env.example` con lo nuevo, siguiendo el estilo de las secciones de roles (solo añadir).
 - [ ] **Step 2:** Suite completa: `cd api && pytest -q && ruff check .`; `cd frontend && npm test && npm run lint && npm run build` → todo PASS.

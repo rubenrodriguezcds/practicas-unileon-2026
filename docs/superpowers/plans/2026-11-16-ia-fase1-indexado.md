@@ -1,7 +1,5 @@
 # Asistente IA fase 1 (indexado) — plan de implementación
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Cada documento subido a un proyecto se convierte con Docling, se trocea, se vectoriza y
 se guarda en Postgres, con su estado visible en la ficha del proyecto y un buscador de prueba para
 comprobar que la búsqueda funciona.
@@ -17,6 +15,13 @@ La API solo lee: estado de indexado en el detalle del proyecto y un endpoint de 
 
 **Spec:** `docs/superpowers/specs/2026-11-16-ia-fase1-indexado-design.md`
 
+> **Nota (estado actual):** plan ya ejecutado, con un cambio de fondo: los embeddings son
+> **bge-m3 en Ollama** (`OLLAMA_URL`, `EMBEDDINGS_MODELO`), no OpenAI. Donde dice
+> `OPENAI_API_KEY`/`api_key`, la firma real es `vectorizar(textos, url, modelo, cliente)` (lotes de
+> 16) y `vectorizar_pregunta(texto, url, modelo)`. El buscador da 503 si Ollama no responde y 502
+> si responde con error, y lo usa cualquier usuario con sesión. Detalle actual: `indexador/README.md`
+> y el README.
+
 **Rama:** `feature/ia-indexado`, desde `prueba/extraccion-docling` (cambiado el 23-11: así trae ya
 el servicio `docling` en el compose y los scripts de la prueba). El compose de esa rama publica la
 interfaz de Docling en `127.0.0.1:5001`: **hay que quitar ese `ports:` en la Task 10**, antes de
@@ -24,7 +29,7 @@ llevar nada a `main`.
 
 ## Estado (23-11)
 
-- **Tareas 1-6 hechas** (commits en la rama). **Tareas 7-13 pendientes**: las hace el compañero.
+- **Tareas 1-6 hechas** (commits en la rama). **Tareas 7-13**: hechas después (ver la nota de arriba).
 - Comprobado en real: la imagen del indexador construye; LibreOffice convierte `.doc`, `.ppt` y
   `.vsdx` a PDF dentro del contenedor; `docling_cliente.trocear` contra el Docling real devuelve
   trozos con sección, página, JSON y versión, y el `.doc` directo da `DoclingError`.
@@ -78,7 +83,7 @@ llevar nada a `main`.
 - UTF-8 con LF; cabecera en cada fichero (para qué, por qué, quién lo usa); comentarios del porqué.
 - TDD; ningún test usa servicios reales (bbdd, Docling, OpenAI se sustituyen por dobles).
 - `cd api && pytest -q`, `cd indexador && pytest -q`, `cd frontend && npm test && npm run build`.
-- Comentarios, commits y PRs sin mencionar quién pidió algo; Conventional Commits en español.
+- Comentarios que explican el porqué técnico; Conventional Commits en español.
 - APIs externas provisionales y con datos de prueba (spec, «Decidido»).
 - Nada falla en silencio: todo error queda en el log y en `indexado.error`, y se ve en la ficha.
 

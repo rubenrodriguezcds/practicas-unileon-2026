@@ -1,13 +1,24 @@
 # Validaciones de contenido por proyecto: diseño (BORRADOR)
 
-> **Borrador para revisar en equipo.** Sale de la reunión con el tutor del 27-11. Se apoya en la
+> **Borrador para revisar en equipo.** Sale de la reunión de requisitos del 27-11. Se apoya en la
 > fase 1 del asistente (indexado y buscador, rama `feature/ia-indexado`). Lo marcado como
 > **A decidir** hay que cerrarlo antes de repartir el trabajo.
+
+> **Nota (estado actual):** este diseño se amplió después (migraciones 007 y 008). Los tipos no son
+> fijos: un catálogo en `api/app/validadores/` define `patron`, `minimo` (un patrón que aparece al
+> menos N veces) e `ia`, y cada validación guarda `tipo` + `config` (JSON) en vez de `criterio`. Las
+> pruebas son varias (tabla `validacion_pruebas`); la IA responde `{cumple, trozos, explicacion,
+> resumen}`; el patrón no distingue mayúsculas ni acentos y, si se cumple, la IA añade un resumen.
+> Si Ollama falla, `/ejecutar` responde 200 con resultado «error». Decidido: umbral
+> `VALIDACION_UMBRAL` = 0,35; sección «Validación» debajo de los documentos (no pestaña);
+> **plantillas** de validaciones (solo administrador) que se copian a mano a un proyecto, al crearlo
+> o después. Ver y ejecutar: cualquier usuario con sesión; crear, editar, borrar y plantillas: solo
+> el administrador. El detalle actual está en el README («Cómo funciona por dentro» y la API).
 
 ## Qué se quiere
 
 Que el director de proyectos pueda comprobar de un vistazo si la documentación de un proyecto
-tiene **lo mínimo** y rechazarla si está incompleta. El tutor lo comparó con un «compilador»:
+tiene **lo mínimo** y rechazarla si está incompleta. Se plantea como un «compilador»:
 una lista de comprobaciones que el proyecto tiene que pasar. El primer caso de uso son los
 proyectos de red:
 
@@ -111,7 +122,7 @@ de varios minutos se cortaría. La pestaña las lanza una tras otra y va pintand
 
 ## Cómo se asignan a un proyecto
 
-**A decidir** (el tutor lo dejó abierto). Opciones:
+**A decidir** (quedó abierto). Opciones:
 1. **Por proyecto, a mano**: cada proyecto tiene las suyas. Es lo más sencillo y basta para la
    demo del 11-12.
 2. **Plantillas por tipo de proyecto**: una plantilla «Red» con sus validaciones, que se copian al

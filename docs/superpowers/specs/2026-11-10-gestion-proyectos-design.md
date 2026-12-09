@@ -1,10 +1,16 @@
 # Issue #7 — Gestión de proyectos y documentos adjuntos
 
+> **Nota (estado actual):** los permisos cambiaron después de esta issue. Cualquier usuario con
+> sesión ve proyectos y documentos (GET con `require_user`); crear, editar, subir y borrar exigen
+> administrador (403). «Proyectos» está en el menú para todos y es la pantalla de inicio
+> (`/` → `/proyectos`). El detalle trae también `indexado` en cada documento, la creación admite
+> `plantilla_id` y se añadieron `.vsdx` y `.vsd` (Visio, no visibles). La migración `003` quedó
+> reservada y no llegó a hacer falta (de `002` se pasa a `004`). El contrato vigente está en la
+> cabecera de `api/app/routers/proyectos.py`.
+
 Rama: `feature/gestion-proyectos-#7` (sale de `main`, con #4 y #5). La #6 (usuarios) va en paralelo
 en otra rama: esta issue usa la migración `004` (la `003` es de la #6) y en los ficheros comunes
 solo añade líneas.
-
-Decisiones y su porqué: `GUIA_ISSUE_7.md`, apartado 2.
 
 ## Qué pide la issue
 
